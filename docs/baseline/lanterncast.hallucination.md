@@ -22,8 +22,10 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D15 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
+| LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
@@ -155,6 +157,15 @@ code_ref: "unknown"
   - The page reported a secure context over https at the host's LAN address in both browsers. Chrome showed the Chrome Tab, Window and Entire Screen choices.
 - Limits: one laptop, one network (Wi-Fi with internet), one company policy. It does not show what a stricter company policy does (LCS-Q2 stays open), does not measure forwarding, delay or CPU (runs B and C), and shows a screen-share size and rate as the browser reports them, not as received by OBS.
 - Why: the question whether capture works after the bypass is the base of the whole product (LCS-D2); the result is yes on this laptop [agent].
+- Rejected: none.
+
+### LCS-D16: Phase 1 run B1 allowed, forwarding on the host PC with the real OBS
+
+- Decision: The owner approved run B1 on 2026-12-17, with the three conditions listed to the owner: (1) a one-time download of the pion library from the Go module proxy (a real network call; go.mod and go.sum change); (2) a temporary OBS scene collection named "LanternCast spike", with the OBS profile folder saved first and the collection deleted and compared with the original afterwards; (3) a spike listener on 127.0.0.1 only for the OBS page. Owner's words: "Phê duyệt, ngoài ra còn có thể dùng /orca-computer-use khi cần".
+- Scope of B1: the speaker page runs in Chrome on the host PC itself, with the real screen, microphone and camera; the host app receives with pion and forwards the packets unchanged to the OBS page, which the real OBS shows as one Browser Source, 1920 x 1080, "Control audio via OBS". No firewall rule, no LAN listener. Orca-computer-use may be used for the OBS and browser windows, after focusing the window first.
+- Not allowed by this decision: B2 (the company laptop as speaker over the LAN, with a UDP firewall rule on the host PC), the home server pre-check, and run C. Each needs its own yes.
+- Clarification given to the owner: the firewall rule in B2 would be on the host PC only; nothing is changed on the company laptop.
+- Why: OBS runs on the host PC, so the host to OBS leg is local and can be tested first without any firewall change [user].
 - Rejected: none.
 
 ## Open questions
