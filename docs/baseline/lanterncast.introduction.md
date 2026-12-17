@@ -65,7 +65,7 @@ Simplest setup the core must work on: one host laptop, one speaker, one Wi-Fi ne
 
 ## Constraints
 
-- Screen capture in the browser (`getDisplayMedia`) needs a secure context. Offline, no public certificate can cover a LAN IP, so the speaker passes a self-signed certificate warning once (LCS-D2). Whether capture works after that bypass on Chrome and Edge is unverified (LCS-Q1).
+- Screen capture in the browser (`getDisplayMedia`) needs a secure context. Offline, no public certificate can cover a LAN IP, so the speaker passes a self-signed certificate warning once (LCS-D2). Capture after that bypass works on Chrome and Edge on one tested company laptop (LCS-D15).
 - Public project material names no other product as the source of the idea.
 - Screens with a visual interaction (speaker page, host window) need a sketch the owner approves before code (LCS-D6, approved in LCS-D12).
 - Brand, README and landing page are the orchestrator's work; the logo color rule in LCS-D5 applies.

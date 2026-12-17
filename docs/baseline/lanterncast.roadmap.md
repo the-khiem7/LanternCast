@@ -21,7 +21,7 @@ code_ref: "unknown"
 
 ## Phase 1: Spike
 
-Answer LCS-Q1 (capture after bypass), LCS-Q3 (mDNS candidates) and record data for LCS-Q2 (blocked bypass), all in `lanterncast.hallucination.md`.
+Answer the capture-after-bypass question (answered for one company laptop in LCS-D15), LCS-Q3 (mDNS candidates) and record data for LCS-Q2 (blocked bypass), all in `lanterncast.hallucination.md`.
 
 - Self-signed HTTPS on the LAN IP; open it in Chrome and Edge, bypass the warning, call `getDisplayMedia`, and also `getUserMedia` for the microphone and the camera (LCS-D9).
 - pion receives the stream and forwards it to an OBS Browser Source at `http://localhost`.
@@ -70,9 +70,9 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 ## Risks
 
 - Company browser policy may remove the certificate Proceed option (LCS-Q2).
-- Capture after bypass is unverified (LCS-Q1).
+- Capture after the bypass was verified on one company laptop in Chrome and Edge (LCS-D15); other policies may differ.
 
 ## Next action
 
-- Phase 1: step 1 (local Go scaffold) is done. Step 2, local part (HTTPS server and capture test page, tested on 127.0.0.1 only) is done; it does not answer the question about capture after the bypass on a speaker's laptop. Step 2 on the LAN and steps 3 and 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
+- Phase 1: step 1 (local Go scaffold) is done. Step 2, local part (HTTPS server and capture test page, tested on 127.0.0.1 only) is done; it does not answer the question about capture after the bypass on a speaker's laptop. Step 2 on the LAN is done: capture works after the bypass on the tested company laptop (LCS-D15). Steps 3 and 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
 - Phase 2 starts only after Phase 1 and a confirmed write-back of the phase.

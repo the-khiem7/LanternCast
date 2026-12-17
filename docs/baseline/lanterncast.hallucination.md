@@ -14,7 +14,7 @@ code_ref: "unknown"
 | ID | About | Status | Related |
 |---|---|---|---|
 | LCS-D1 | Core feature scope | closed | - |
-| LCS-D2 | Self-signed certificate with a guide page | closed | LCS-Q1, LCS-Q2 |
+| LCS-D2 | Self-signed certificate with a guide page | closed | LCS-D15, LCS-Q2 |
 | LCS-D3 | Media path through the host app | closed | - |
 | LCS-D4 | Tech stack | closed | - |
 | LCS-D5 | Name and logo | closed | - |
@@ -22,9 +22,9 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-Q1 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
-| LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
+| LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
 | LCS-D8 | Certificate bypass is explained by voice, no guide screen | closed | LCS-D2 |
@@ -139,20 +139,29 @@ code_ref: "unknown"
 ### LCS-D14: Light pre-check on the owner's home server before run B
 
 - Decision: The owner approved, as a plan and not as a go for any run, a light pre-check between run A and run B, using the owner's home server on the same wired LAN as a second sending machine. Owner's words, 2026-12-17: "Phê duyệt phương án: sau Run A, chạy như một bước kiểm tra nhẹ trước Run B, có đồng ý riêng: một container tạm (1 CPU, 1,5 GB RAM), xóa sau khi xong, có giới hạn thời gian và dừng ngay nếu dịch vụ khác trên máy chủ chậm".
-- Shape of the plan: one temporary container (1 CPU, 1.5 GB of memory) running a Chromium browser with fake devices as the sender; deleted afterwards; a time limit; stop at once if other services on the server slow down. A lower video profile (for example 720p at 30 fps, or a video file as the fake camera) and functional numbers only; these numbers do not count for the Phase 1 acceptance lines, which need the real speaker laptop. The Windows Firewall rule on the host PC is limited to the server's address. It cannot answer LCS-Q1 or LCS-Q2, because the devices are fake and the certificate warning is not the real one. It can exercise the forwarding path over a real wired network and the case of hidden local addresses (LCS-Q3).
+- Shape of the plan: one temporary container (1 CPU, 1.5 GB of memory) running a Chromium browser with fake devices as the sender; deleted afterwards; a time limit; stop at once if other services on the server slow down. A lower video profile (for example 720p at 30 fps, or a video file as the fake camera) and functional numbers only; these numbers do not count for the Phase 1 acceptance lines, which need the real speaker laptop. The Windows Firewall rule on the host PC is limited to the server's address. It cannot answer the capture questions (LCS-D15, LCS-Q2), because the devices are fake and the certificate warning is not the real one. It can exercise the forwarding path over a real wired network and the case of hidden local addresses (LCS-Q3).
 - Still needed: the pre-check has its own yes when its turn comes, and a write-back first that says what is created on the server and on the host PC, the backup, the rollback, the time limit and the stop condition.
 - Why: lighter risk than the real speaker laptop for the forwarding path, with a second machine on the LAN [user].
 - Rejected: using it to answer the capture questions - it cannot [agent].
 
+### LCS-D15: Capture after the certificate bypass works on the tested company laptop
+
+- Decision: This is a test result, recorded as a closed entry. On a company laptop on the same Wi-Fi as the host, Chrome 158 and Edge 159 both allowed screen, microphone and camera capture on an HTTPS page served by the host app at its LAN address, after the speaker chose Advanced and then Proceed on the certificate warning. Test run 2026-12-17 with the spike server (run A on the LAN, LCS-D13). Owner's words about the result: "Cả chrome và edge hoạt động ổn hết".
+- Numbers from the page and the server's reports (8 reports, all ok, 4 per browser):
+  - Screen, window share: 1 video track, 1920 x 1080 at 60 fps.
+  - Screen with audio: 1 video track (1920 x 1080 at 60 fps) and 1 audio track; the picker offered "Share with system audio" for a window.
+  - Microphone: 1 audio track.
+  - Camera: 1 video track, 640 x 480 at 30 fps.
+  - The page reported a secure context over https at the host's LAN address in both browsers. Chrome showed the Chrome Tab, Window and Entire Screen choices.
+- Limits: one laptop, one network (Wi-Fi with internet), one company policy. It does not show what a stricter company policy does (LCS-Q2 stays open), does not measure forwarding, delay or CPU (runs B and C), and shows a screen-share size and rate as the browser reports them, not as received by OBS.
+- Why: the question whether capture works after the bypass is the base of the whole product (LCS-D2); the result is yes on this laptop [agent].
+- Rejected: none.
+
 ## Open questions
 
-### LCS-Q1: Screen capture after certificate bypass
-
-Do Chrome and Edge allow `getDisplayMedia` on an HTTPS page whose self-signed certificate the user bypassed?
-
-- Recommendation: test first in the Phase 1 spike on both browsers; everything else depends on it.
-
 ### LCS-Q2: Fallback when bypass is blocked
+
+Update 2026-12-17: on the company laptop tested in run A, the Proceed option was present in both browsers and nothing blocked the bypass, so this case did not occur. Other company policies may differ; the question stays open until more laptops are tried or the owner decides it is not needed.
 
 What does the app offer when a company policy removes the Proceed option?
 
