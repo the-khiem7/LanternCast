@@ -1,0 +1,71 @@
+---
+baseline_schema: "3.1.0"
+pack: "lanterncast"
+document: "roadmap"
+status: "active"
+updated: "2026-12-17"
+code_ref: "unknown"
+---
+
+# LanternCast - Roadmap
+
+## Status
+
+| Phase | Scope | Depends on | Status |
+|---|---|---|---|
+| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | planned |
+| Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | planned |
+| Phase 3 | Host control panel | Phase 2, sketch approved | planned |
+| Phase 4 | Network helpers, OBS automation | Phase 2 | planned |
+| Phase 5 | Packaging, single exe | Phase 3, Phase 4 | planned |
+
+## Phase 1: Spike
+
+Answer LCS-Q1 (capture after bypass), LCS-Q3 (mDNS candidates) and record data for LCS-Q2 (blocked bypass), all in `lanterncast.hallucination.md`.
+
+- Self-signed HTTPS on the LAN IP; open it in Chrome and Edge, bypass the warning, call `getDisplayMedia`.
+- pion receives the stream and forwards it to an OBS Browser Source at `http://localhost`.
+- Run on Wi-Fi with no upstream and on the host laptop's hotspot.
+
+Acceptance:
+- Screen capture works after the bypass on Chrome and Edge, or the failure is recorded.
+- OBS shows 1920x1080 at 60 fps near 10 Mbps; glass-to-glass latency, host CPU and speaker CPU are measured and recorded here.
+
+Verification gate: a real speaker laptop and a real OBS, not a build or a loopback test.
+
+## Phase 2: Core
+
+The core feature LCS-D1 on the simplest setup: one host, one speaker, no internet.
+
+- Embedded HTTPS/WSS server, certificate covering every LAN IP, regenerated on IP change.
+- Speaker page: guide page, then auto screen picker; no camera or mic; 1080p60 10 Mbps; send only.
+- Forwarding through the host (LCS-D3) with NACK, PLI and bandwidth feedback.
+- OBS page at `http://localhost`, 1920x1080, with audio.
+
+Acceptance:
+- With internet unplugged, a speaker who opens the link reaches OBS within 30 seconds of opening it, guide page included.
+- The stream survives the router losing upstream mid-session.
+
+## Phase 3: Host control panel
+
+Blocked until the owner approves the host window sketch and the speaker page sketches (LCS-D6).
+
+- Preview several speakers, Go live, kick, mute, fps/bitrate/latency, holding screen on disconnect, auto reconnect.
+
+## Phase 4: Network helpers and OBS automation
+
+- Detect the active adapter, QR code, short link, one-time Windows Firewall rule.
+- obs-websocket v5: create the Browser Source and switch sources.
+
+## Phase 5: Packaging
+
+- One Windows executable; WebView2 is the only runtime prerequisite.
+
+## Risks
+
+- Company browser policy may remove the certificate Proceed option (LCS-Q2).
+- Capture after bypass is unverified (LCS-Q1).
+
+## Next action
+
+- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketches (guide state, sharing state) and the host window sketch for owner approval.
