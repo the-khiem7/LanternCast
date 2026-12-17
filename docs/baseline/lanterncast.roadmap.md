@@ -48,7 +48,7 @@ Acceptance:
 
 ## Phase 3: Host control panel
 
-Blocked until the owner approves the host window sketch and the speaker page sketches (LCS-D6).
+The host window and speaker page sketches are approved (LCS-D12, `docs/sketches/README.md`).
 
 - Preview several speakers, Go live, kick, mute, fps/bitrate/latency, holding screen on disconnect, auto reconnect.
 
@@ -72,4 +72,5 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketch (LCS-D10 is decided; layout question LCS-Q7 is open) and the host window sketch for owner approval.
+- Phase 1: step 1 (local Go scaffold) is done. Steps 2 to 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
+- Phase 2 starts only after Phase 1 and a confirmed write-back of the phase.

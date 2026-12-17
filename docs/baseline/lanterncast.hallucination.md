@@ -21,13 +21,13 @@ code_ref: "unknown"
 | LCS-D6 | Sketch approval before UI code | closed | - |
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
+| LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
 | LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
 | LCS-D8 | Certificate bypass is explained by voice, no guide screen | closed | LCS-D2 |
 | LCS-D9 | Speaker page can turn on mic and camera by default | closed | LCS-D1 |
-| LCS-D10 | Mic and camera switches, screen audio, one ready-made OBS scene, device lists | closed | LCS-D9 |`n| LCS-Q7 | Layout of the ready-made scene | open | LCS-D10 |
-
+| LCS-D10 | Mic and camera switches, screen audio, one ready-made OBS scene, device lists | closed | LCS-D9 |`n
 ## Closed decisions
 
 ### LCS-D1: Core feature scope
@@ -104,7 +104,7 @@ code_ref: "unknown"
   - The host app still forwards each speaker's RTP unchanged (LCS-D3). The scene is put together in the OBS page: the page receives the forwarded streams from the host app and arranges them with HTML, so the host app does not decode or re-encode.
   - Audio: OBS sees one audio source for the whole page, so it has one volume fader for all speakers and the screen audio together. Per-speaker and per-track volume and mute must be done inside the page and driven from the host window (Phase 3). Until then the page plays every incoming audio track at a fixed level.
   - Cost: the OBS page decodes every visible stream inside OBS's browser, so host CPU and GPU use grows with the number of visible 1080p streams; Phase 1 measures it for one speaker.
-  - Layout rules are new work: see LCS-Q7.
+  - Layout rules are new work: settled in LCS-D12.
 - Rejected: one Browser Source per speaker or per stream - the owner chose one ready-made scene [user]. Mic and camera on by default - the owner chose switches [user].
 
 ### LCS-D11: Speaker page visual direction chosen
@@ -113,6 +113,18 @@ code_ref: "unknown"
 - Host window: the owner said none of the four directions shown was usable. Owner's words: "ko có cái nào dùng đươc,". No reason was given. The host window is redrawn from the host's job in a new round, using the speaker page as the visual language.
 - Why: owner choice on the design board [user].
 - Rejected: the other speaker page directions shown in that round - the owner did not choose them [user].
+
+### LCS-D12: Sketches approved, scene layout and audio text
+
+- Decision: The owner approved the sketches on 2026-12-17, with these words.
+  1. Speaker page, Daylight direction, two pictures (sharing, before sharing): "Duyệt".
+  2. Host window layout, the one that shows a setup view and then a live view: "A Setup rồi live".
+  3. Scene layout for one speaker (the speaker's screen full frame, the camera small in the bottom right corner, the host can hide it): "Đồng ý".
+  4. Text when the screen audio is not available, "Not available in this browser": "Đồng ý".
+- The approved pictures, numbered parts and measurable acceptance criteria are in `docs/sketches/README.md`. UI code starts in Phase 2.
+- Why: owner choice on the design board [user].
+- Not decided: what the host window shows after the last speaker leaves; the proposal is in `docs/sketches/README.md`, and the owner is asked before Phase 3.
+- Rejected: the other host window layouts shown in that round - the owner chose the setup then live layout [user].
 
 ## Open questions
 
@@ -133,9 +145,3 @@ What does the app offer when a company policy removes the Proceed option?
 Chrome may hide local IPs behind `.local` mDNS ICE candidates. Does the host still connect on Wi-Fi and on a hotspot?
 
 - Recommendation: rely on peer-reflexive candidates learned from the speaker's connectivity checks; verify in Phase 1.
-
-### LCS-Q7: Layout of the ready-made scene
-
-The owner chose one ready-made scene in OBS (LCS-D10). Which layout does the scene show by default? For one speaker: the screen full frame with the camera in a corner, or another arrangement? With several speakers, who arranges them, and is the arrangement chosen by the host in the host window?
-
-- Recommendation: ask the owner; the answer shapes the OBS page and the host window sketch. Phase 1 uses the simplest case, one speaker's screen full frame, and does not depend on it.
