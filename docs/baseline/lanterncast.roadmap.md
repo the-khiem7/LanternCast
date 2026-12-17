@@ -61,6 +61,10 @@ Blocked until the owner approves the host window sketch and the speaker page ske
 
 - One Windows executable; WebView2 is the only runtime prerequisite.
 
+## Gate for every phase (LCS-D7)
+
+Before a phase is built, the orchestrator writes its understanding of the phase back to the butler and the owner confirms it. Workers receive a pointer to this file and to the decision entries, not a rewritten spec.
+
 ## Risks
 
 - Company browser policy may remove the certificate Proceed option (LCS-Q2).
