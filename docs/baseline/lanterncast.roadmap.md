@@ -72,5 +72,5 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Phase 1: step 1 (local Go scaffold) is done. Steps 2 to 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
+- Phase 1: step 1 (local Go scaffold) is done. Step 2, local part (HTTPS server and capture test page, tested on 127.0.0.1 only) is done; it does not answer the question about capture after the bypass on a speaker's laptop. Step 2 on the LAN and steps 3 and 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
 - Phase 2 starts only after Phase 1 and a confirmed write-back of the phase.
