@@ -13,7 +13,7 @@ code_ref: "unknown"
 
 | Phase | Scope | Depends on | Status |
 |---|---|---|---|
-| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | in progress: capture after bypass done (LCS-D15); forwarding and measurements wait for the owner's yes per run |
+| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | in progress: capture after bypass done (LCS-D15); forwarding code built and tested, the real run with OBS (B1) waits for a browser-side action; B2, pre-check and run C wait for the owner's yes |
 | Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | planned |
 | Phase 3 | Host control panel | Phase 2, sketch approved | planned |
 | Phase 4 | Network helpers, OBS automation | Phase 2 | planned |
