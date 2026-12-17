@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanternCast capture test</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; color: #222; background: #fff; }
+h1 { font-size: 20px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+dt { font-weight: 600; }
+dd { margin: 0; }
+fieldset { margin: 16px 0; padding: 12px; }
+button, select { font: inherit; padding: 6px 12px; margin: 4px 8px 4px 0; }
+video { width: 320px; max-width: 100%; background: #000; display: block; margin-top: 8px; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 8px; min-height: 3em; }
+</style>
+</head>
+<body>
+<h1>LanternCast capture test</h1>
+<dl>
+<dt>Secure context</dt><dd id="secure"></dd>
+<dt>Protocol</dt><dd id="proto"></dd>
+<dt>Browser</dt><dd id="browser"></dd>
+</dl>
+
+<fieldset>
+<legend>Screen</legend>
+<button id="b-screen" type="button">Test screen</button>
+<button id="b-screen-audio" type="button">Test screen with audio</button>
+</fieldset>
+
+<fieldset>
+<legend>Microphone</legend>
+<select id="sel-mic" aria-label="Microphone"></select>
+<button id="b-mic" type="button">Test microphone</button>
+</fieldset>
+
+<fieldset>
+<legend>Camera</legend>
+<select id="sel-cam" aria-label="Camera"></select>
+<button id="b-cam" type="button">Test camera</button>
+</fieldset>
+
+<video id="preview" muted playsinline autoplay></video>
+<pre id="result">No test run yet.</pre>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var current = null;
+var timer = null;
+
+$("secure").textContent = String(window.isSecureContext);
+$("proto").textContent = location.protocol;
+(function () {
+  var uad = navigator.userAgentData;
+  if (uad && uad.brands && uad.brands.length) {
+    $("browser").textContent = uad.brands.map(function (b) { return b.brand + " " + b.version; }).join(", ");
+  } else {
+    $("browser").textContent = navigator.userAgent;
+  }
+})();
+
+function stopCurrent() {
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (current) { current.getTracks().forEach(function (t) { t.stop(); }); current = null; }
+  $("preview").srcObject = null;
+}
+
+function settingsOf(stream) {
+  return stream.getTracks().map(function (t) {
+    var s = t.getSettings();
+    return { kind: t.kind, width: s.width, height: s.height, frameRate: s.frameRate };
+  });
+}
+
+function report(test, ok, err, tracks) {
+  var body = {
+    test: test,
+    ok: ok,
+    errorName: err ? err.name : "",
+    errorMessage: err ? err.message : "",
+    tracks: tracks || [],
+    timestamp: new Date().toISOString()
+  };
+  fetch("/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .catch(function () {});
+}
+
+function show(text) { $("result").textContent = text; }
+
+async function run(test, getStream) {
+  stopCurrent();
+  show("Running " + test + " ...");
+  var stream;
+  try {
+    stream = await getStream();
+  } catch (e) {
+    show(test + ": FAILED\nerror name: " + e.name + "\nerror message: " + e.message);
+    report(test, false, e, []);
+    return;
+  }
+  current = stream;
+  var v = $("preview");
+  v.muted = true;
+  v.srcObject = stream;
+  var tracks = settingsOf(stream);
+  var nA = stream.getAudioTracks().length, nV = stream.getVideoTracks().length;
+  show(test + ": OK\nvideo tracks: " + nV + ", audio tracks: " + nA + "\n" +
+    tracks.map(function (t) {
+      return t.kind + ": width=" + t.width + " height=" + t.height + " frameRate=" + t.frameRate;
+    }).join("\n") + "\n(tracks stop after 5 seconds)");
+  report(test, true, null, tracks);
+  timer = setTimeout(function () { stopCurrent(); show($("result").textContent + "\nStopped."); }, 5000);
+  if (test === "mic" || test === "camera") { listDevices(); }
+}
+
+function screenConstraints(audio) {
+  var c = { video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } } };
+  if (audio) { c.audio = true; }
+  return c;
+}
+
+async function listDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { return; }
+  var devices = await navigator.mediaDevices.enumerateDevices();
+  fill($("sel-mic"), devices.filter(function (d) { return d.kind === "audioinput"; }), "Microphone");
+  fill($("sel-cam"), devices.filter(function (d) { return d.kind === "videoinput"; }), "Camera");
+}
+
+function fill(sel, list, label) {
+  var keep = sel.value;
+  sel.textContent = "";
+  var def = document.createElement("option");
+  def.value = "";
+  def.textContent = list.length ? "Default " + label.toLowerCase() : "No " + label.toLowerCase() + " listed";
+  sel.appendChild(def);
+  list.forEach(function (d, i) {
+    var o = document.createElement("option");
+    o.value = d.deviceId;
+    o.textContent = d.label || (label + " " + (i + 1));
+    sel.appendChild(o);
+  });
+  sel.value = keep;
+}
+
+function md() { return navigator.mediaDevices; }
+
+$("b-screen").addEventListener("click", function () {
+  run("screen", function () { return md().getDisplayMedia(screenConstraints(false)); });
+});
+$("b-screen-audio").addEventListener("click", function () {
+  run("screen-audio", function () { return md().getDisplayMedia(screenConstraints(true)); });
+});
+$("b-mic").addEventListener("click", async function () {
+  await listDevices().catch(function () {});
+  var id = $("sel-mic").value;
+  run("mic", function () { return md().getUserMedia({ audio: id ? { deviceId: { exact: id } } : true }); });
+});
+$("b-cam").addEventListener("click", async function () {
+  await listDevices().catch(function () {});
+  var id = $("sel-cam").value;
+  run("camera", function () { return md().getUserMedia({ video: id ? { deviceId: { exact: id } } : true }); });
+});
+
+if (md() && md().enumerateDevices) { listDevices().catch(function () {}); }
+</script>
+</body>
+</html>
