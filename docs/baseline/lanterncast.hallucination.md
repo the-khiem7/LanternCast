@@ -181,7 +181,7 @@ What does the app offer when a company policy removes the Proceed option?
 
 ### LCS-Q3: `.local` mDNS candidates
 
-Partial data 2026-12-17 (run B1, host PC only): the browser inside OBS 30.1.2 offered only .local host candidates. The host app ran with multicast DNS resolution off, and the connection still came up, as a local host connection with the remote side learned as a peer-reflexive loopback candidate. This is one machine with loopback; the LAN case with a separate speaker laptop is not tested yet.
+Partial data 2026-12-17 (run B1, host PC only): the browser inside OBS 30.1.2 offered only .local host candidates. The host app ran with multicast DNS resolution off, and the connection still came up, as a local host connection with the remote side learned as a peer-reflexive loopback candidate. This is one machine with loopback; the LAN case with a separate speaker laptop is not tested yet. Second finding, same run: Chrome on the host PC offered host candidates only on the PC's real addresses (Wi-Fi and link-local), never on 127.0.0.1, and Windows did not pair them with the host app's loopback candidates, so the media connection failed after 30 seconds with nothing sent. Media between a browser and the host app on the same PC therefore needs the host app to gather on the PC's own LAN address, which is a UDP socket on a non-loopback address and can trigger a Windows Firewall prompt unless an allow rule exists.
 
 Chrome may hide local IPs behind `.local` mDNS ICE candidates. Does the host still connect on Wi-Fi and on a hotspot?
 
