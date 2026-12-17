@@ -130,6 +130,7 @@ code_ref: "unknown"
 ### LCS-D13: Phase 1 run A, local part allowed, LAN part not yet
 
 - Decision: The local part of run A (the HTTPS server and the bare capture test page, tested only on 127.0.0.1 with no firewall rule and no LAN listener) is allowed. Owner's word: "Cho". Run A on the LAN is not allowed yet. Owner's words: "Chưa, hỏi lại sau khi phần local xong". After the local part is done and reported, the owner is asked again for the LAN part. Decided by the owner, 2026-12-17.
+- Update, 2026-12-17: after the local part was reported done, the owner answered the question about the LAN part with: "Chưa, tôi sẽ báo khi có laptop speaker". The LAN part stays not allowed until the owner says that the speaker laptop is available and gives a yes.
 - Why: the owner wants to see the local results before a port is opened on the real network [user].
 - Rejected: opening the LAN port now - the owner said not yet [user].
 
