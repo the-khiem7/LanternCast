@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanternCast send test</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; color: #222; background: #fff; }
+h1 { font-size: 20px; }
+fieldset { margin: 16px 0; padding: 12px; }
+button, select { font: inherit; padding: 6px 12px; margin: 4px 8px 4px 0; }
+label { margin-right: 12px; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 8px; min-height: 3em; }
+</style>
+</head>
+<body>
+<h1>LanternCast send test</h1>
+<p>This page only sends. It never plays sound. Connection: <strong id="state">not started</strong></p>
+
+<fieldset>
+<legend>Screen</legend>
+<button id="b-share" type="button">Share screen</button>
+<button id="b-stop" type="button" disabled>Stop sharing</button>
+<label><input id="c-screen-audio" type="checkbox"> Include screen audio</label>
+</fieldset>
+
+<fieldset>
+<legend>Microphone</legend>
+<label><input id="s-mic" type="checkbox" role="switch"> Microphone</label>
+<select id="sel-mic" aria-label="Microphone device"></select>
+</fieldset>
+
+<fieldset>
+<legend>Camera</legend>
+<label><input id="s-cam" type="checkbox" role="switch"> Camera</label>
+<select id="sel-cam" aria-label="Camera device"></select>
+</fieldset>
+
+<pre id="stats">No statistics yet.</pre>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+// Transceiver order, which is also the mid: 0 screen, 1 screen-audio, 2 mic, 3 camera.
+var LABELS = ["screen", "screen-audio", "mic", "camera"];
+var pc = null;
+var senders = {};
+var screenStream = null;
+var micStream = null;
+var camStream = null;
+var statsTimer = null;
+var lastBytes = {};
+
+function setState(text) { $("state").textContent = text; }
+
+async function listDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { return; }
+  var devices = await navigator.mediaDevices.enumerateDevices();
+  fill($("sel-mic"), devices.filter(function (d) { return d.kind === "audioinput"; }), "microphone");
+  fill($("sel-cam"), devices.filter(function (d) { return d.kind === "videoinput"; }), "camera");
+}
+
+function fill(sel, list, label) {
+  var keep = sel.value;
+  sel.textContent = "";
+  var def = document.createElement("option");
+  def.value = "";
+  def.textContent = list.length ? "Default " + label : "No " + label + " listed";
+  sel.appendChild(def);
+  list.forEach(function (d, i) {
+    var o = document.createElement("option");
+    o.value = d.deviceId;
+    o.textContent = d.label || (label + " " + (i + 1));
+    sel.appendChild(o);
+  });
+  sel.value = keep;
+}
+
+function stopStream(s) { if (s) { s.getTracks().forEach(function (t) { t.stop(); }); } }
+
+async function limitSender(sender, video) {
+  var p = sender.getParameters();
+  if (!p.encodings || !p.encodings.length) { p.encodings = [{}]; }
+  if (video) {
+    p.encodings[0].maxBitrate = 10000000;
+    p.encodings[0].maxFramerate = 60;
+  }
+  try { await sender.setParameters(p); } catch (e) { $("stats").textContent = "setParameters: " + e.name; }
+}
+
+async function startSharing() {
+  var wantAudio = $("c-screen-audio").checked;
+  var stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+    audio: wantAudio
+  });
+  screenStream = stream;
+  var v = stream.getVideoTracks()[0];
+  if ("contentHint" in v) { v.contentHint = "detail"; }
+  v.addEventListener("ended", stopSharing);
+
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.onconnectionstatechange = function () { setState(pc ? pc.connectionState : "closed"); };
+  var kinds = ["video", "audio", "audio", "video"];
+  kinds.forEach(function (k, i) {
+    var t = pc.addTransceiver(k, { direction: "sendonly" });
+    senders[LABELS[i]] = t.sender;
+  });
+  await senders["screen"].replaceTrack(v);
+  var a = stream.getAudioTracks()[0];
+  if (a) { await senders["screen-audio"].replaceTrack(a); }
+  else if (wantAudio) { $("stats").textContent = "The browser gave no screen audio for this choice."; }
+  await attachInputs();
+
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(function (resolve) {
+    if (pc.iceGatheringState === "complete") { resolve(); return; }
+    pc.onicegatheringstatechange = function () { if (pc.iceGatheringState === "complete") { resolve(); } };
+    setTimeout(resolve, 3000);
+  });
+  var labels = {};
+  pc.getTransceivers().forEach(function (t, i) { labels[t.mid] = LABELS[i]; });
+  var res = await fetch("/signal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "offer", sdp: pc.localDescription.sdp, labels: labels })
+  });
+  if (!res.ok) { throw new Error("signal " + res.status + " " + (await res.text())); }
+  var ans = await res.json();
+  await pc.setRemoteDescription({ type: "answer", sdp: ans.sdp });
+  await limitSender(senders["screen"], true);
+  await limitSender(senders["camera"], true);
+  $("b-share").disabled = true;
+  $("b-stop").disabled = false;
+  if (statsTimer) { clearInterval(statsTimer); }
+  statsTimer = setInterval(showStats, 1000);
+}
+
+async function attachInputs() {
+  if ($("s-mic").checked) { await switchMic(true); }
+  if ($("s-cam").checked) { await switchCam(true); }
+}
+
+async function switchMic(on) {
+  stopStream(micStream);
+  micStream = null;
+  if (on) {
+    var id = $("sel-mic").value;
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true });
+    await listDevices();
+  }
+  if (senders["mic"]) { await senders["mic"].replaceTrack(micStream ? micStream.getAudioTracks()[0] : null); }
+}
+
+async function switchCam(on) {
+  stopStream(camStream);
+  camStream = null;
+  if (on) {
+    var id = $("sel-cam").value;
+    camStream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : true });
+    await listDevices();
+  }
+  if (senders["camera"]) { await senders["camera"].replaceTrack(camStream ? camStream.getVideoTracks()[0] : null); }
+}
+
+function stopSharing() {
+  if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+  stopStream(screenStream); screenStream = null;
+  stopStream(micStream); micStream = null;
+  stopStream(camStream); camStream = null;
+  if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; }
+  senders = {};
+  lastBytes = {};
+  $("s-mic").checked = false;
+  $("s-cam").checked = false;
+  $("b-share").disabled = false;
+  $("b-stop").disabled = true;
+  setState("stopped");
+}
+
+async function showStats() {
+  if (!pc) { return; }
+  var report = await pc.getStats();
+  var lines = [];
+  var pairId = null;
+  report.forEach(function (s) { if (s.type === "transport" && s.selectedCandidatePairId) { pairId = s.selectedCandidatePairId; } });
+  report.forEach(function (s) {
+    if (s.type !== "outbound-rtp") { return; }
+    var mid = s.mid !== undefined ? s.mid : "?";
+    var name = LABELS[parseInt(mid, 10)] || mid;
+    var prev = lastBytes[s.id];
+    var kbps = prev ? Math.round((s.bytesSent - prev.bytes) * 8 / ((s.timestamp - prev.ts) / 1000) / 1000) : 0;
+    lastBytes[s.id] = { bytes: s.bytesSent, ts: s.timestamp };
+    var size = s.kind === "video" ? (" " + (s.frameWidth || 0) + "x" + (s.frameHeight || 0) + " " + Math.round(s.framesPerSecond || 0) + " fps") : "";
+    lines.push(name + ": " + s.bytesSent + " bytes sent, " + kbps + " kbps" + size + (s.qualityLimitationReason && s.qualityLimitationReason !== "none" ? " limited by " + s.qualityLimitationReason : ""));
+  });
+  var pair = pairId && report.get(pairId);
+  if (pair) {
+    var l = report.get(pair.localCandidateId), r = report.get(pair.remoteCandidateId);
+    lines.push("candidate pair: local " + (l ? l.candidateType + " " + (l.address && /\.local$/.test(l.address) ? "(.local name)" : "(address)") : "?") +
+      ", remote " + (r ? r.candidateType : "?") + ", rtt " + Math.round((pair.currentRoundTripTime || 0) * 1000) + " ms, available out " +
+      Math.round((pair.availableOutgoingBitrate || 0) / 1000) + " kbps");
+  }
+  $("stats").textContent = lines.join("\n") || "No statistics yet.";
+}
+
+$("b-share").addEventListener("click", function () {
+  startSharing().catch(function (e) { setState("error"); $("stats").textContent = e.name + ": " + e.message; });
+});
+$("b-stop").addEventListener("click", stopSharing);
+$("s-mic").addEventListener("change", function () {
+  switchMic($("s-mic").checked).catch(function (e) { $("s-mic").checked = false; $("stats").textContent = e.name + ": " + e.message; });
+});
+$("s-cam").addEventListener("change", function () {
+  switchCam($("s-cam").checked).catch(function (e) { $("s-cam").checked = false; $("stats").textContent = e.name + ": " + e.message; });
+});
+</script>
+</body>
+</html>

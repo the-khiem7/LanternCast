@@ -18,9 +18,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pion/webrtc/v4"
 )
 
-//go:embed web/test.html
+//go:embed web/test.html web/send.html web/scene.html
 var webFS embed.FS
 
 const maxReports = 50
@@ -157,17 +159,71 @@ func (s *reportStore) all() []json.RawMessage {
 	return append([]json.RawMessage(nil), s.reports...)
 }
 
-func newMux(store *reportStore) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /s/test", func(w http.ResponseWriter, r *http.Request) {
-		page, err := webFS.ReadFile("web/test.html")
+func servePage(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		page, err := webFS.ReadFile("web/" + name)
 		if err != nil {
 			http.Error(w, "page missing", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'")
 		w.Write(page)
+	}
+}
+
+// signalRequest is the JSON body of POST /signal and POST /view. Labels maps the mid of each
+// transceiver of the speaker's offer to one of screen, screen-audio, mic, camera.
+type signalRequest struct {
+	Type   string            `json:"type"`
+	SDP    string            `json:"sdp"`
+	Labels map[string]string `json:"labels"`
+}
+
+const maxSignalBody = 256 << 10
+
+// readOffer reads and checks the JSON offer of a signaling request.
+func readOffer(w http.ResponseWriter, r *http.Request) (signalRequest, bool) {
+	var req signalRequest
+	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
+		return req, false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSignalBody))
+	if err != nil {
+		http.Error(w, "body too large or unreadable", http.StatusBadRequest)
+		return req, false
+	}
+	if err := json.Unmarshal(body, &req); err != nil || req.Type != "offer" || req.SDP == "" {
+		http.Error(w, "expected a JSON offer: {type, sdp}", http.StatusBadRequest)
+		return req, false
+	}
+	return req, true
+}
+
+func writeAnswer(w http.ResponseWriter, a *webrtc.SessionDescription, err error) {
+	if err != nil {
+		http.Error(w, "negotiation failed: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]string{"type": "answer", "sdp": a.SDP})
+}
+
+// newMux serves the speaker side: the capture test page, the speaker page and the signaling.
+func newMux(store *reportStore, h *hub) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /s/test", servePage("test.html"))
+	mux.HandleFunc("GET /s/send", servePage("send.html"))
+	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
+		req, ok := readOffer(w, r)
+		if !ok {
+			return
+		}
+		answer, err := h.AcceptSpeaker(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: req.SDP}, req.Labels)
+		writeAnswer(w, answer, err)
 	})
 	mux.HandleFunc("POST /report", func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
@@ -191,10 +247,36 @@ func newMux(store *reportStore) http.Handler {
 	return mux
 }
 
+// newSceneMux serves the OBS side: the scene page and the viewer signaling.
+func newSceneMux(h *hub) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /scene", servePage("scene.html"))
+	mux.HandleFunc("POST /view", func(w http.ResponseWriter, r *http.Request) {
+		req, ok := readOffer(w, r)
+		if !ok {
+			return
+		}
+		answer, err := h.AcceptViewer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: req.SDP})
+		writeAnswer(w, answer, err)
+	})
+	return mux
+}
+
+// serveScene runs the plain HTTP server of the OBS page on ln until it fails or is closed. The
+// listener must be on a loopback address (checked by the caller).
+func serveScene(ln net.Listener, h *hub) error {
+	srv := &http.Server{Handler: newSceneMux(h), ReadHeaderTimeout: 10 * time.Second}
+	err := srv.Serve(ln)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
 // serve runs the HTTPS server on ln until it fails or is closed.
-func serve(ln net.Listener, cert tls.Certificate, store *reportStore) error {
+func serve(ln net.Listener, cert tls.Certificate, store *reportStore, h *hub) error {
 	srv := &http.Server{
-		Handler:           newMux(store),
+		Handler:           newMux(store, h),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 	}

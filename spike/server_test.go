@@ -77,7 +77,12 @@ func startTestServer(t *testing.T, out *bytes.Buffer) (*http.Client, string, *re
 		t.Fatal(err)
 	}
 	store := newReportStore(out)
-	go serve(ln, cert, store)
+	h, err := newHub(hubOptions{loopbackOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	go serve(ln, cert, store, h)
 	t.Cleanup(func() { ln.Close() })
 	pool := x509.NewCertPool()
 	pool.AddCert(leaf)
