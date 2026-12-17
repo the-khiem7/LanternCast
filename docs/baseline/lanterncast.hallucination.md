@@ -25,7 +25,7 @@ code_ref: "unknown"
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
 | LCS-D8 | Certificate bypass is explained by voice, no guide screen | closed | LCS-D2 |
 | LCS-D9 | Speaker page can turn on mic and camera by default | closed | LCS-D1 |
-| LCS-Q6 | Mic and camera defaults, and how they reach OBS | open | LCS-D9 |
+| LCS-D10 | Mic and camera switches, screen audio, one ready-made OBS scene, device lists | closed | LCS-D9 |`n| LCS-Q7 | Layout of the ready-made scene | open | LCS-D10 |
 
 ## Closed decisions
 
@@ -88,8 +88,23 @@ code_ref: "unknown"
 
 - Decision: The speaker page must be able to turn on the microphone and the camera by default, not only share the screen. This replaces "no camera or mic" in LCS-D1's reading. Decided by the owner, 2026-12-17. Owner's words, first sentence: "mặc định phải bật được mic, cam." The owner's second sentence names the reference product and stays in the private reference layer, where the feature research is kept.
 - Why: the owner asked for the features the current setup offers speakers to be covered [user].
-- Open points: LCS-Q6.
+- Details: LCS-D10.
 - Rejected: screen-only speaker page - the owner wants mic and camera available [user].
+
+### LCS-D10: Mic and camera switches, screen audio, one ready-made OBS scene, device lists
+
+- Decision: Four owner choices, 2026-12-17, quoted verbatim.
+  1. Mic and camera: "Công tắc, speaker tự bật". They are switches the speaker turns on; they are not on by default.
+  2. Screen or tab audio to OBS: "Có, nếu trình duyệt cho". Yes, when the browser allows it.
+  3. In OBS: "Một cảnh dựng sẵn". One Browser Source shows one ready-made scene; there is no separate OBS source per speaker.
+  4. Devices: "Chọn từ danh sách". The speaker picks the microphone and the camera from a list.
+- Why: the owner chose these options for the open question on mic, camera and OBS routing that this entry closes [user].
+- Consequences for design [agent]:
+  - The host app still forwards each speaker's RTP unchanged (LCS-D3). The scene is put together in the OBS page: the page receives the forwarded streams from the host app and arranges them with HTML, so the host app does not decode or re-encode.
+  - Audio: OBS sees one audio source for the whole page, so it has one volume fader for all speakers and the screen audio together. Per-speaker and per-track volume and mute must be done inside the page and driven from the host window (Phase 3). Until then the page plays every incoming audio track at a fixed level.
+  - Cost: the OBS page decodes every visible stream inside OBS's browser, so host CPU and GPU use grows with the number of visible 1080p streams; Phase 1 measures it for one speaker.
+  - Layout rules are new work: see LCS-Q7.
+- Rejected: one Browser Source per speaker or per stream - the owner chose one ready-made scene [user]. Mic and camera on by default - the owner chose switches [user].
 
 ## Open questions
 
@@ -111,13 +126,8 @@ Chrome may hide local IPs behind `.local` mDNS ICE candidates. Does the host sti
 
 - Recommendation: rely on peer-reflexive candidates learned from the speaker's connectivity checks; verify in Phase 1.
 
-### LCS-Q6: Mic and camera defaults, and how they reach OBS
+### LCS-Q7: Layout of the ready-made scene
 
-The owner's answer on mic and camera (LCS-D9) leaves four points open:
+The owner chose one ready-made scene in OBS (LCS-D10). Which layout does the scene show by default? For one speaker: the screen full frame with the camera in a corner, or another arrangement? With several speakers, who arranges them, and is the arrangement chosen by the host in the host window?
 
-1. "mặc định phải bật được mic, cam" can mean the speaker page turns the mic and camera on by default, or that the page offers them as controls the speaker can switch on. Which one?
-2. Does the screen (or tab) audio also have to reach OBS, besides the mic?
-3. Does OBS receive the screen, the camera and the mic as separate sources (one Browser Source each) or as one scene the host arranges?
-4. Does the speaker need to choose a microphone and a camera from a list, or does the page use the browser's default devices?
-
-- Recommendation: ask the owner before the speaker page sketch is drawn; the answers change the page layout and the Phase 1 spike.
+- Recommendation: ask the owner; the answer shapes the OBS page and the host window sketch. Phase 1 uses the simplest case, one speaker's screen full frame, and does not depend on it.

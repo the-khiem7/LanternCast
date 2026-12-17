@@ -38,7 +38,7 @@ Verification gate: a real speaker laptop and a real OBS, not a build or a loopba
 The core feature LCS-D1 on the simplest setup: one host, one speaker, no internet.
 
 - Embedded HTTPS/WSS server, certificate covering every LAN IP, regenerated on IP change.
-- Speaker page: no guide page (LCS-D8); mic and camera can be turned on by default and the screen can be shared (LCS-D9, open points LCS-Q6); screen 1080p60 10 Mbps; send only.
+- Speaker page: no guide page (LCS-D8); mic and camera can be turned on by default and the screen can be shared (LCS-D9, LCS-D10: switches, device lists, screen audio when the browser allows); screen 1080p60 10 Mbps; send only.
 - Forwarding through the host (LCS-D3) with NACK, PLI and bandwidth feedback.
 - OBS page at `http://localhost`, 1920x1080, with audio.
 
@@ -72,4 +72,4 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketch (after LCS-Q6 is answered) and the host window sketch for owner approval.
+- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketch (LCS-D10 is decided; layout question LCS-Q7 is open) and the host window sketch for owner approval.
