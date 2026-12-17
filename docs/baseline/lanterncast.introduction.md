@@ -24,8 +24,8 @@ No app lets an event host start one program and immediately have a LAN link for 
 ## Example situation
 
 1. The host starts LanternCast. It shows `https://192.168.1.10:8443/s/abc` and a QR code.
-2. The speaker opens the link in Chrome. A guide page shows first and explains how to pass the certificate warning once (Advanced > Proceed).
-3. The browser opens the screen picker. The speaker picks a screen.
+2. The speaker opens the link in Chrome. The host has told the speaker by voice how to pass the certificate warning once (Advanced > Proceed) (LCS-D8).
+3. The speaker page lets the speaker turn on the microphone and the camera and share a screen (LCS-D9, details open in LCS-Q6).
 4. The host sees a preview with fps and bitrate and presses Go live. OBS shows the speaker's screen.
 5. The router loses internet mid-session; the video keeps running.
 
@@ -51,7 +51,7 @@ Simplest setup the core must work on: one host laptop, one speaker, one Wi-Fi ne
 ### Core (MVP)
 
 - Embedded HTTPS and WSS server. The app generates its own certificate covering every LAN IP and regenerates it when the IP changes (for example Wi-Fi to hotspot).
-- Speaker page: guide page before the certificate warning (LCS-D2), then the screen picker opens automatically. No camera or mic. Default 1080p, 60 fps, 10 Mbps. The speaker only sends and never receives audio, so there is no echo in the hall.
+- Speaker page: no guide page (LCS-D8). The page can turn on the microphone and the camera by default, and share a screen (LCS-D9; defaults and OBS routing open in LCS-Q6). Screen default 1080p, 60 fps, 10 Mbps. The speaker only sends and never receives audio, so there is no echo in the hall.
 - Media path through the host app (LCS-D3): the speaker sends one stream; the app forwards the RTP packets unchanged (no decode, no re-encode) to OBS and to the preview, with NACK retransmission, PLI keyframe requests when a viewer joins, and bandwidth feedback (REMB/TWCC) so the browser holds 10 Mbps.
 - OBS source: an `http://localhost` page used as a Browser Source, 1920x1080, with audio controlled by OBS. `localhost` is a secure context, so OBS sees no certificate warning.
 - LAN only: no STUN or TURN servers.
@@ -67,5 +67,5 @@ Simplest setup the core must work on: one host laptop, one speaker, one Wi-Fi ne
 
 - Screen capture in the browser (`getDisplayMedia`) needs a secure context. Offline, no public certificate can cover a LAN IP, so the speaker passes a self-signed certificate warning once (LCS-D2). Whether capture works after that bypass on Chrome and Edge is unverified (LCS-Q1).
 - Public project material names no other product as the source of the idea.
-- Screens with a visual interaction (speaker page in both states, host window) need a sketch the owner approves before code (LCS-D6).
+- Screens with a visual interaction (speaker page, host window) need a sketch the owner approves before code (LCS-D6).
 - Brand, README and landing page are the orchestrator's work; the logo color rule in LCS-D5 applies.

@@ -23,20 +23,21 @@ code_ref: "unknown"
 | LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
-| LCS-Q4 | Meaning of "màn hình chờ" in the certificate answer | open | LCS-D2 |
-| LCS-Q5 | Does the speaker's shared screen carry audio | open | LCS-D1 |
+| LCS-D8 | Certificate bypass is explained by voice, no guide screen | closed | LCS-D2 |
+| LCS-D9 | Speaker page can turn on mic and camera by default | closed | LCS-D1 |
+| LCS-Q6 | Mic and camera defaults, and how they reach OBS | open | LCS-D9 |
 
 ## Closed decisions
 
 ### LCS-D1: Core feature scope
 
-- Decision: The core feature is: start the app, get a LAN link; the speaker opens it and their screen reaches OBS; works with no internet. The host control panel comes after it. Decided by the owner, 2026-12-17.
+- Decision: The core feature is: start the app, get a LAN link; the speaker opens it and their screen reaches OBS; works with no internet. The host control panel comes after it. Decided by the owner, 2026-12-17. Amended by LCS-D9: the speaker page also carries the microphone and the camera.
 - Why: the owner chose this as the selling point [user].
 - Rejected: the host control panel (preview, Go live, network stats) as the core - the owner chose the LAN link to OBS [user].
 
 ### LCS-D2: Self-signed certificate with a guide page
 
-- Decision: The app serves HTTPS with its own self-signed certificate; the speaker passes the browser warning once (Advanced > Proceed), and the app shows a guide page before the warning. Decided by the owner, 2026-12-17.
+- Decision: The app serves HTTPS with its own self-signed certificate; the speaker passes the browser warning once (Advanced > Proceed), and the app shows a guide page before the warning. Decided by the owner, 2026-12-17. Amended by LCS-D8: the guide page is dropped; the speaker is told the steps by voice.
 - Why: `getDisplayMedia` requires a secure context; offline there is no public DNS or public certificate for a LAN IP, and installing a local CA on the speaker's laptop needs admin rights, which the no-install constraint forbids [agent].
 - Rejected: another approach than the one-time bypass - the owner accepted the bypass [user].
 
@@ -60,7 +61,7 @@ code_ref: "unknown"
 
 ### LCS-D6: Sketch approval before UI code
 
-- Decision: The speaker page (guide state and sharing state) and the host window each get a plain-word description, a sketch and measurable acceptance criteria; the owner approves the sketch before any code for that screen. Owner standing rule for all projects; recorded for this pack 2026-12-17.
+- Decision: The speaker page (its sharing state; the guide state was dropped by LCS-D8) and the host window each get a plain-word description, a sketch and measurable acceptance criteria; the owner approves the sketch before any code for that screen. Owner standing rule for all projects; recorded for this pack 2026-12-17.
 - Why: text alone drifted between owner, analyst, orchestrator and workers on an earlier project [user].
 
 ### LCS-D7: Information must not drift between people
@@ -76,6 +77,19 @@ code_ref: "unknown"
   6. When the owner changes a spec, the pack changes first, then workers receive the new pack reference.
   7. When anything is unclear, ask the owner and record the answer verbatim in the pack.
 - Rejected: none.
+
+### LCS-D8: Certificate bypass is explained by voice, no guide screen
+
+- Decision: The app has no guide page or guide screen for the certificate warning. The host tells the speaker the bypass steps by voice. Decided by the owner, 2026-12-17. Owner's words: "cái này chỉ có thể hướng dẫn bằng miệng cho speaker thôi, ko cần làm UI".
+- Why: the owner answered the question in LCS-Q4 (what "màn hình chờ" in the certificate answer meant) this way [user].
+- Rejected: a guide page before the warning, and a waiting screen for the bypass - the owner said no UI is needed [user].
+
+### LCS-D9: Speaker page can turn on mic and camera by default
+
+- Decision: The speaker page must be able to turn on the microphone and the camera by default, not only share the screen. This replaces "no camera or mic" in LCS-D1's reading. Decided by the owner, 2026-12-17. Owner's words, first sentence: "mặc định phải bật được mic, cam." The owner's second sentence names the reference product and stays in the private reference layer, where the feature research is kept.
+- Why: the owner asked for the features the current setup offers speakers to be covered [user].
+- Open points: LCS-Q6.
+- Rejected: screen-only speaker page - the owner wants mic and camera available [user].
 
 ## Open questions
 
@@ -97,15 +111,13 @@ Chrome may hide local IPs behind `.local` mDNS ICE candidates. Does the host sti
 
 - Recommendation: rely on peer-reflexive candidates learned from the speaker's connectivity checks; verify in Phase 1.
 
-### LCS-Q4: Meaning of "màn hình chờ" in the certificate answer
+### LCS-Q6: Mic and camera defaults, and how they reach OBS
 
-The owner's answer on the certificate was: "Chấp nhận, app hướng dẫn bằng màn hình chờ". The pack reads it as a guide page shown before the browser warning (LCS-D2). "màn hình chờ" can also mean a waiting or holding screen. Which screen does the owner mean, and where does it appear: on the speaker's laptop, in the host window, or in OBS?
+The owner's answer on mic and camera (LCS-D9) leaves four points open:
 
-- Technical note: a page on the same HTTPS origin cannot show before the warning, so a guide before the warning has to be served on a separate plain-HTTP address or port, or the guide appears after the first bypass. The choice depends on the owner's answer.
-- Recommendation: ask the owner before the speaker page sketch is final.
+1. "mặc định phải bật được mic, cam" can mean the speaker page turns the mic and camera on by default, or that the page offers them as controls the speaker can switch on. Which one?
+2. Does the screen (or tab) audio also have to reach OBS, besides the mic?
+3. Does OBS receive the screen, the camera and the mic as separate sources (one Browser Source each) or as one scene the host arranges?
+4. Does the speaker need to choose a microphone and a camera from a list, or does the page use the browser's default devices?
 
-### LCS-Q5: Does the speaker's shared screen carry audio
-
-The brief says "Đường truyền video/audio" and OBS "Control audio via OBS". The pack says the speaker page has no camera or mic and only sends. Should the shared screen or tab audio (slide video, demo sound) reach OBS?
-
-- Recommendation: ask the owner; `getDisplayMedia` can carry tab or system audio depending on browser and OS, so it affects the Phase 1 spike.
+- Recommendation: ask the owner before the speaker page sketch is drawn; the answers change the page layout and the Phase 1 spike.

@@ -23,7 +23,7 @@ code_ref: "unknown"
 
 Answer LCS-Q1 (capture after bypass), LCS-Q3 (mDNS candidates) and record data for LCS-Q2 (blocked bypass), all in `lanterncast.hallucination.md`.
 
-- Self-signed HTTPS on the LAN IP; open it in Chrome and Edge, bypass the warning, call `getDisplayMedia`.
+- Self-signed HTTPS on the LAN IP; open it in Chrome and Edge, bypass the warning, call `getDisplayMedia`, and also `getUserMedia` for the microphone and the camera (LCS-D9).
 - pion receives the stream and forwards it to an OBS Browser Source at `http://localhost`.
 - Run on Wi-Fi with no upstream and on the host laptop's hotspot.
 
@@ -38,12 +38,12 @@ Verification gate: a real speaker laptop and a real OBS, not a build or a loopba
 The core feature LCS-D1 on the simplest setup: one host, one speaker, no internet.
 
 - Embedded HTTPS/WSS server, certificate covering every LAN IP, regenerated on IP change.
-- Speaker page: guide page, then auto screen picker; no camera or mic; 1080p60 10 Mbps; send only.
+- Speaker page: no guide page (LCS-D8); mic and camera can be turned on by default and the screen can be shared (LCS-D9, open points LCS-Q6); screen 1080p60 10 Mbps; send only.
 - Forwarding through the host (LCS-D3) with NACK, PLI and bandwidth feedback.
 - OBS page at `http://localhost`, 1920x1080, with audio.
 
 Acceptance:
-- With internet unplugged, a speaker who opens the link reaches OBS within 30 seconds of opening it, guide page included.
+- With internet unplugged, a speaker who opens the link reaches OBS within 30 seconds of opening it, bypass included.
 - The stream survives the router losing upstream mid-session.
 
 ## Phase 3: Host control panel
@@ -72,4 +72,4 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketches (guide state, sharing state) and the host window sketch for owner approval.
+- Orchestrator: start Phase 1 (no UI), and draw the speaker page sketch (after LCS-Q6 is answered) and the host window sketch for owner approval.
