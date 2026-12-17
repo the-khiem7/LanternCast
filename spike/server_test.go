@@ -153,3 +153,42 @@ func TestKeepsLast50(t *testing.T) {
 		t.Errorf("kept %d", n)
 	}
 }
+
+func TestParseLANIP(t *testing.T) {
+	assigned := []net.IP{net.ParseIP("192.168.1.10"), net.ParseIP("10.1.2.3"), net.ParseIP("172.16.5.5"), net.ParseIP("8.8.8.8"), net.ParseIP("127.0.0.1"), net.ParseIP("169.254.1.1"), net.ParseIP("fe80::1")}
+	for _, ok := range []string{"192.168.1.10", "10.1.2.3", "172.16.5.5"} {
+		ip, err := parseLANIP(ok, assigned)
+		if err != nil || ip.String() != ok {
+			t.Errorf("%s: ip=%v err=%v", ok, ip, err)
+		}
+	}
+	for _, bad := range []string{"8.8.8.8", "127.0.0.1", "169.254.1.1", "fe80::1", "::ffff:192.168.1.10", "example.com", "192.168.1.11", "172.32.0.1"} {
+		if ip, err := parseLANIP(bad, assigned); err == nil || ip != nil {
+			t.Errorf("%s: accepted (ip=%v)", bad, ip)
+		}
+	}
+	if ip, err := parseLANIP("", assigned); ip != nil || err != nil {
+		t.Errorf("empty: ip=%v err=%v", ip, err)
+	}
+}
+
+func TestListenAddr(t *testing.T) {
+	got, err := listenAddr(net.ParseIP("192.168.1.10"), "127.0.0.1:9000")
+	if err != nil || got != "192.168.1.10:9000" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if got, _ := listenAddr(net.ParseIP("10.1.2.3"), "localhost:8443"); got != "10.1.2.3:8443" {
+		t.Errorf("got %q", got)
+	}
+	if _, err := listenAddr(net.ParseIP("10.1.2.3"), "nonsense"); err == nil {
+		t.Error("expected error")
+	}
+}
+
+func TestLANAddrStillRefusedInAddr(t *testing.T) {
+	for _, a := range []string{"192.168.1.10:8443", "0.0.0.0:8443", "[::]:8443"} {
+		if checkLoopback(a) == nil {
+			t.Errorf("%s accepted", a)
+		}
+	}
+}

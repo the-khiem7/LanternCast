@@ -22,6 +22,8 @@ pre { white-space: pre-wrap; background: #f4f4f4; padding: 8px; min-height: 3em;
 <dt>Secure context</dt><dd id="secure"></dd>
 <dt>Protocol</dt><dd id="proto"></dd>
 <dt>Browser</dt><dd id="browser"></dd>
+<dt>Page address</dt><dd id="addr"></dd>
+<dt>Page loaded</dt><dd id="loaded"></dd>
 </dl>
 
 <fieldset>
@@ -53,6 +55,8 @@ var timer = null;
 
 $("secure").textContent = String(window.isSecureContext);
 $("proto").textContent = location.protocol;
+$("addr").textContent = location.host;
+$("loaded").textContent = new Date().toISOString();
 (function () {
   var uad = navigator.userAgentData;
   if (uad && uad.brands && uad.brands.length) {
@@ -82,6 +86,7 @@ function report(test, ok, err, tracks) {
     errorName: err ? err.name : "",
     errorMessage: err ? err.message : "",
     tracks: tracks || [],
+    userAgent: navigator.userAgent,
     timestamp: new Date().toISOString()
   };
   fetch("/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })

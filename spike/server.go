@@ -41,6 +41,62 @@ func checkLoopback(addr string) error {
 	return fmt.Errorf("refusing to start: -addr %q is not a loopback address (allowed hosts: 127.0.0.1, ::1, localhost)", addr)
 }
 
+// parseLANIP validates the -lan-ip value: a private IPv4 address that appears in assigned.
+// An empty value means the default (loopback only) and returns nil with no error.
+func parseLANIP(value string, assigned []net.IP) (net.IP, error) {
+	if value == "" {
+		return nil, nil
+	}
+	ip := net.ParseIP(value)
+	if ip == nil || ip.To4() == nil || strings.Contains(value, ":") {
+		return nil, fmt.Errorf("invalid -lan-ip %q: must be an IPv4 address", value)
+	}
+	ip = ip.To4()
+	if !isPrivateIPv4(ip) {
+		return nil, fmt.Errorf("invalid -lan-ip %q: must be private (10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16)", value)
+	}
+	for _, a := range assigned {
+		if a.Equal(ip) {
+			return ip, nil
+		}
+	}
+	return nil, fmt.Errorf("invalid -lan-ip %q: not assigned to a network interface of this machine", value)
+}
+
+func isPrivateIPv4(ip net.IP) bool {
+	for _, cidr := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} {
+		_, n, _ := net.ParseCIDR(cidr)
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// interfaceIPs lists the addresses assigned to this machine's interfaces (read-only).
+func interfaceIPs() ([]net.IP, error) {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, err
+	}
+	var out []net.IP
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			out = append(out, n.IP)
+		}
+	}
+	return out, nil
+}
+
+// listenAddr returns the single address to listen on: lanIP with the port of addr.
+func listenAddr(lanIP net.IP, addr string) (string, error) {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("invalid -addr %q: %w", addr, err)
+	}
+	return net.JoinHostPort(lanIP.String(), port), nil
+}
+
 // generateCert makes a self-signed ECDSA P-256 certificate in memory, valid for 24 hours.
 // The names are localhost, 127.0.0.1 and ::1, plus extraIPs. Nothing is written to disk.
 func generateCert(extraIPs []net.IP) (tls.Certificate, *x509.Certificate, error) {
