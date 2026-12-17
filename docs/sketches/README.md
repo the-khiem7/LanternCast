@@ -1,6 +1,6 @@
 # LanternCast sketches for owner approval
 
-Status: waiting for owner approval. No UI code is written until the owner approves each sketch (LCS-D6 in `docs/baseline/lanterncast.hallucination.md`).
+Status: the owner finds these two sketches acceptable as a fallback but not final, and asked for better directions (2026-12-17). Three alternative directions per screen are on the local design board. No UI code is written until the owner approves a sketch (LCS-D6 in `docs/baseline/lanterncast.hallucination.md`).
 
 Sources for this page: `docs/baseline/lanterncast.introduction.md` (Target, Core), `docs/baseline/lanterncast.roadmap.md` (Phase 2, Phase 3), and the decisions LCS-D8, LCS-D9 and LCS-D10. The owner's words that shaped the sketches are quoted in those entries.
 
