@@ -20,6 +20,7 @@ code_ref: "unknown"
 | LCS-D5 | Name and logo | closed | - |
 | LCS-D6 | Sketch approval before UI code | closed | - |
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
+| LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
@@ -105,6 +106,13 @@ code_ref: "unknown"
   - Cost: the OBS page decodes every visible stream inside OBS's browser, so host CPU and GPU use grows with the number of visible 1080p streams; Phase 1 measures it for one speaker.
   - Layout rules are new work: see LCS-Q7.
 - Rejected: one Browser Source per speaker or per stream - the owner chose one ready-made scene [user]. Mic and camera on by default - the owner chose switches [user].
+
+### LCS-D11: Speaker page visual direction chosen
+
+- Decision: The owner chose the direction named "Daylight" for the speaker page, 2026-12-17. Owner's words: "B Daylight". Daylight is a warm white page with a rounded stage for the shared screen and a floating dock of toggles. The agent adds a small switch shape inside each toggle, because the owner asked for switches (LCS-D10). The page before sharing (a Share screen button instead of Stop sharing) is drawn as its own picture for approval. The sketch itself still needs the owner's approval before UI code (LCS-D6).
+- Host window: the owner said none of the four directions shown was usable. Owner's words: "ko có cái nào dùng đươc,". No reason was given. The host window is redrawn from the host's job in a new round, using the speaker page as the visual language.
+- Why: owner choice on the design board [user].
+- Rejected: the other speaker page directions shown in that round - the owner did not choose them [user].
 
 ## Open questions
 
