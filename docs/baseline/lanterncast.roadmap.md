@@ -33,7 +33,7 @@ Acceptance:
 
 Verification gate: a real speaker laptop and a real OBS, not a build or a loopback test.
 
-Order of the real-machine runs: run A (capture on the speaker laptop, LAN), then a light pre-check of the forwarding path with the owner's home server as a second sender (LCS-D14, its own yes and write-back first), then run B (forwarding with pion and OBS), then run C (measurements on a router without upstream and on the hotspot).
+Order of the real-machine runs: run A (capture on the speaker laptop, LAN), then a light pre-check of the forwarding path with the owner's home server as a second sender (LCS-D14, its own yes and write-back first), then run B (forwarding with pion and OBS), proposed in two parts: B1 with the speaker page in a browser on the host PC itself and the real OBS on that PC (no firewall rule, a one-time module download and a temporary OBS scene collection), then B2 with the company laptop as the speaker over the LAN (adds the UDP firewall rule); then run C (measurements on a router without upstream and on the hotspot).
 
 ## Phase 2: Core
 
