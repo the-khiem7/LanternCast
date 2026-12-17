@@ -44,7 +44,7 @@ Simplest setup the core must work on: one host laptop, one speaker, one Wi-Fi ne
 
 ## Current truth
 
-- No code exists. Everything below is planned.
+- A small spike exists (Go standard library only): an HTTPS test server with a bare capture test page, which listens on loopback or on one chosen private LAN address. Capture after the certificate bypass works in Chrome and Edge on one tested company laptop (LCS-D15). The forwarding with pion, the OBS page, and all product UI are not built. Sketches for the speaker page and the host window are approved (LCS-D12, docs/sketches/README.md). Everything else below is planned.
 
 ## Target
 
