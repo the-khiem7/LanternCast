@@ -22,6 +22,7 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-Q1 |
 | LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
@@ -125,6 +126,12 @@ code_ref: "unknown"
 - Why: owner choice on the design board [user].
 - Not decided: what the host window shows after the last speaker leaves; the proposal is in `docs/sketches/README.md`, and the owner is asked before Phase 3.
 - Rejected: the other host window layouts shown in that round - the owner chose the setup then live layout [user].
+
+### LCS-D13: Phase 1 run A, local part allowed, LAN part not yet
+
+- Decision: The local part of run A (the HTTPS server and the bare capture test page, tested only on 127.0.0.1 with no firewall rule and no LAN listener) is allowed. Owner's word: "Cho". Run A on the LAN is not allowed yet. Owner's words: "Chưa, hỏi lại sau khi phần local xong". After the local part is done and reported, the owner is asked again for the LAN part. Decided by the owner, 2026-12-17.
+- Why: the owner wants to see the local results before a port is opened on the real network [user].
+- Rejected: opening the LAN port now - the owner said not yet [user].
 
 ## Open questions
 
