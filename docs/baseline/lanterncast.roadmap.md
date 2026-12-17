@@ -33,6 +33,8 @@ Acceptance:
 
 Verification gate: a real speaker laptop and a real OBS, not a build or a loopback test.
 
+Order of the real-machine runs: run A (capture on the speaker laptop, LAN), then a light pre-check of the forwarding path with the owner's home server as a second sender (LCS-D14, its own yes and write-back first), then run B (forwarding with pion and OBS), then run C (measurements on a router without upstream and on the hotspot).
+
 ## Phase 2: Core
 
 The core feature LCS-D1 on the simplest setup: one host, one speaker, no internet.

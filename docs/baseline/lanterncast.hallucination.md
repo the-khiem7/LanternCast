@@ -23,6 +23,7 @@ code_ref: "unknown"
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
 | LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-Q1 |
+| LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
 | LCS-Q1 | Screen capture after certificate bypass | open | LCS-D2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
 | LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
@@ -133,6 +134,14 @@ code_ref: "unknown"
 - Update, 2026-12-17: after the local part was reported done, the owner answered the question about the LAN part with: "Chưa, tôi sẽ báo khi có laptop speaker". The LAN part stays not allowed until the owner says that the speaker laptop is available and gives a yes.
 - Why: the owner wants to see the local results before a port is opened on the real network [user].
 - Rejected: opening the LAN port now - the owner said not yet [user].
+
+### LCS-D14: Light pre-check on the owner's home server before run B
+
+- Decision: The owner approved, as a plan and not as a go for any run, a light pre-check between run A and run B, using the owner's home server on the same wired LAN as a second sending machine. Owner's words, 2026-12-17: "Phê duyệt phương án: sau Run A, chạy như một bước kiểm tra nhẹ trước Run B, có đồng ý riêng: một container tạm (1 CPU, 1,5 GB RAM), xóa sau khi xong, có giới hạn thời gian và dừng ngay nếu dịch vụ khác trên máy chủ chậm".
+- Shape of the plan: one temporary container (1 CPU, 1.5 GB of memory) running a Chromium browser with fake devices as the sender; deleted afterwards; a time limit; stop at once if other services on the server slow down. A lower video profile (for example 720p at 30 fps, or a video file as the fake camera) and functional numbers only; these numbers do not count for the Phase 1 acceptance lines, which need the real speaker laptop. The Windows Firewall rule on the host PC is limited to the server's address. It cannot answer LCS-Q1 or LCS-Q2, because the devices are fake and the certificate warning is not the real one. It can exercise the forwarding path over a real wired network and the case of hidden local addresses (LCS-Q3).
+- Still needed: the pre-check has its own yes when its turn comes, and a write-back first that says what is created on the server and on the host PC, the backup, the rollback, the time limit and the stop condition.
+- Why: lighter risk than the real speaker laptop for the forwarding path, with a second machine on the LAN [user].
+- Rejected: using it to answer the capture questions - it cannot [agent].
 
 ## Open questions
 
