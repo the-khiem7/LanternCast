@@ -519,7 +519,7 @@ func TestPages(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("/scene = %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
-	for _, s := range []string{"1920px", "1080px", "background: #000", "stats", "/view", "autoplay", "20%", "bottom: 24px", "right: 24px"} {
+	for _, s := range []string{"1920px", "1080px", "background: transparent", "stats", "/view", "autoplay", "20%", "bottom: 24px", "right: 24px"} {
 		if !strings.Contains(scene, s) {
 			t.Errorf("scene page lacks %q", s)
 		}

@@ -9,7 +9,7 @@ code_ref: "unknown"
 
 # LanternCast - Source code
 
-## Repository layout (Phase 2, steps 1 to 4)
+## Repository layout (Phase 2, steps 1 to 5)
 
 | Path | What it holds |
 |---|---|
@@ -20,7 +20,7 @@ code_ref: "unknown"
 | `internal/host/web/speaker.html`, `speaker-logic.js` | Step 3. The real speaker page at `/s/<id>` (Daylight look, both states) and its pure logic (caps, camera choice, badge text, screen audio state), served at `/assets/speaker-logic.js`. `speaker_logic.test.js` tests the logic with `node --test` (skipped when node is missing); `speaker_test.go` tests the routes and the served page. Switches and streams: a stream exists only while sharing; before sharing a switch only asks the browser for permission and releases the device. |
 | `internal/host/links.go`, `window.go` | Step 4. `linkStore` holds the one current speaker link id (New link replaces it; `/s/<id>` and `/signal` accept only the current id when the app runs). `Server.State()` and `WindowHandler` give the host window its data: `GET /api/state` (link from the active address, OBS address, network line, live flag, version), `POST /api/new-link`, and the static files. Wails uses the handler as its asset handler, so it is not a network listener. The hub reports "a speaker is streaming" (first forwarded packet, speaker dropped) through `hubOptions.onStream`. The spike pages `/s/send` and `/s/test` post to `/signal` without a link and are refused in the app. |
 | `frontend/dist/index.html`, `host-logic.js`, `qr.js` | The host window: setup view, live view (the muted OBS scene page in a frame as the stage, badge from its statistics, link and OBS address popover). It polls `/api/state` every 250 ms and keeps the live view after the last speaker leaves (undecided, sketch README part 4). `qr.js` is a small QR encoder (byte mode, level M, versions 1 to 10), verified against OpenCV's decoder. `frontend/test/` holds the node tests of the logic and the encoder. |
-| `internal/host/web/scene.html` | With `?preview=1` the scene page plays no audio and posts size, fps and bitrate to its parent each second (used by the host window). |
+| `internal/host/web/scene.html`, `scene-logic.js` | Step 5. The OBS page at `/scene` (1920 x 1080, transparent background): screen full frame, camera 20 percent wide bottom right, every audio track played through the page at a fixed level (`LCScene.AUDIO_LEVEL`), `window.LanternScene.setCameraVisible(bool)` for the host (Phase 3 wires it). `GET /presence` on the OBS port says whether a speaker is streaming; with none the scene is empty. A camera with no bytes for 4 s is hidden. `scene-logic.js` (served at `/assets/scene-logic.js`) holds the pure rules; `scene_logic.test.js` tests it with node. Query modes `stats=1`, `latency=1` stay for measurements. With `?preview=1` the scene page plays no audio and posts size, fps and bitrate to its parent each second (used by the host window). |
 | `internal/host/web/` | The speaker test page, the OBS page and the motion page of the spike, embedded. Step 3 and step 5 replace them. |
 | `Taskfile.yml` | The one `build` task that `wails3 build` runs (`go build`, tags `production`, output `bin/lanterncast.exe`). No installer, icon or signing yet (Phase 5). |
 | `scripts/build.ps1` | Builds the app to a temporary folder. Run it with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1`. |

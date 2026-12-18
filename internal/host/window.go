@@ -98,6 +98,7 @@ func WindowHandler(s *Server, static fs.FS) http.Handler {
 		}
 		writeJSON(w, st)
 	})
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	files := http.FileServerFS(static)
 	mux.Handle("/", noStore(files))
 	return mux

@@ -23,7 +23,7 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-//go:embed web/test.html web/send.html web/scene.html web/motion.html web/speaker.html web/speaker-logic.js
+//go:embed web/test.html web/send.html web/scene.html web/motion.html web/speaker.html web/speaker-logic.js web/scene-logic.js
 var webFS embed.FS
 
 const maxReports = 50
@@ -236,16 +236,18 @@ func serveSpeaker(w http.ResponseWriter, r *http.Request) {
 	servePage("speaker.html")(w, r)
 }
 
-// serveSpeakerLogic serves the pure logic script of the speaker page.
-func serveSpeakerLogic(w http.ResponseWriter, r *http.Request) {
-	js, err := webFS.ReadFile("web/speaker-logic.js")
-	if err != nil {
-		http.Error(w, "script missing", http.StatusInternalServerError)
-		return
+// serveScript serves one embedded script of web/.
+func serveScript(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		js, err := webFS.ReadFile("web/" + name)
+		if err != nil {
+			http.Error(w, "script missing", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(js)
 	}
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(js)
 }
 
 // signalRequest is the JSON body of POST /signal and POST /view. Labels maps the mid of each
@@ -309,7 +311,7 @@ func newMuxLinks(store *reportStore, h *hub, links *linkStore) http.Handler {
 		}
 		serveSpeaker(w, r)
 	})
-	mux.HandleFunc("GET /assets/speaker-logic.js", serveSpeakerLogic)
+	mux.HandleFunc("GET /assets/speaker-logic.js", serveScript("speaker-logic.js"))
 	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {
@@ -366,6 +368,13 @@ func newSceneMux(h *hub, statsOut io.Writer) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /scene", servePage("scene.html"))
+	mux.HandleFunc("GET /assets/scene-logic.js", serveScript("scene-logic.js"))
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	// /presence tells the page whether a speaker is streaming, so it can empty the scene when the
+	// speaker leaves (the received tracks stay open and would show the last frame).
+	mux.HandleFunc("GET /presence", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]bool{"live": h.Streaming()})
+	})
 	mux.HandleFunc("POST /view", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {

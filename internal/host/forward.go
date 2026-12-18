@@ -80,6 +80,13 @@ type hub struct {
 	lastActive bool
 }
 
+// Streaming reports whether the connected speaker has sent a packet.
+func (h *hub) Streaming() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.spk != nil && h.spk.streaming
+}
+
 // notifyStream reports a change of "a speaker is streaming" to opts.onStream. Call it without h.mu.
 func (h *hub) notifyStream() {
 	h.mu.Lock()
