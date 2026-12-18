@@ -110,7 +110,7 @@ func main() {
 	go logForwarding(h, 5*time.Second)
 	fmt.Printf("LanternCast spike listening on https://%s/s/send (speaker) and http://%s/scene (OBS page)\n", ln.Addr(), sceneLn.Addr())
 	go func() {
-		if err := serveScene(sceneLn, h); err != nil {
+		if err := serveScene(sceneLn, h, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}

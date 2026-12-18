@@ -78,12 +78,14 @@ function fill(sel, list, label) {
 
 function stopStream(s) { if (s) { s.getTracks().forEach(function (t) { t.stop(); }); } }
 
-async function limitSender(sender, video) {
+// The screen may use up to 10 Mbps; the camera is capped at 1.5 Mbps so that it does not take the
+// bandwidth estimate away from the screen.
+async function limitSender(sender, video, maxBitrate) {
   var p = sender.getParameters();
   if (!p.encodings || !p.encodings.length) { p.encodings = [{}]; }
   if (video) {
-    p.encodings[0].maxBitrate = 10000000;
-    p.encodings[0].maxFramerate = 60;
+    p.encodings[0].maxBitrate = maxBitrate;
+    p.encodings[0].maxFramerate = maxBitrate >= 10000000 ? 60 : 30;
   }
   try { await sender.setParameters(p); } catch (e) { $("stats").textContent = "setParameters: " + e.name; }
 }
@@ -128,8 +130,8 @@ async function startSharing() {
   if (!res.ok) { throw new Error("signal " + res.status + " " + (await res.text())); }
   var ans = await res.json();
   await pc.setRemoteDescription({ type: "answer", sdp: ans.sdp });
-  await limitSender(senders["screen"], true);
-  await limitSender(senders["camera"], true);
+  await limitSender(senders["screen"], true, 10000000);
+  await limitSender(senders["camera"], true, 1500000);
   $("b-share").disabled = true;
   $("b-stop").disabled = false;
   if (statsTimer) { clearInterval(statsTimer); }
@@ -152,13 +154,45 @@ async function switchMic(on) {
   if (senders["mic"]) { await senders["mic"].replaceTrack(micStream ? micStream.getAudioTracks()[0] : null); }
 }
 
+// IR and depth sensors and virtual cameras also appear as video inputs; a real colour camera is
+// preferred for the default.
+var NOT_COLOUR = /\b(ir|infrared|depth|virtual)\b/i;
+var camVideo = document.createElement("video");
+camVideo.muted = true;
+camVideo.playsInline = true;
+var lumaCanvas = document.createElement("canvas");
+lumaCanvas.width = 32; lumaCanvas.height = 18;
+
+function camBrightness() {
+  if (!camStream || !camVideo.videoWidth) { return null; }
+  var x = lumaCanvas.getContext("2d", { willReadFrequently: true });
+  x.drawImage(camVideo, 0, 0, 32, 18);
+  var d = x.getImageData(0, 0, 32, 18).data, sum = 0;
+  for (var i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
+  return Math.round(sum / (d.length / 4));
+}
+
 async function switchCam(on) {
   stopStream(camStream);
   camStream = null;
+  camVideo.srcObject = null;
   if (on) {
     var id = $("sel-cam").value;
-    camStream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : true });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : { width: { ideal: 1280 }, height: { ideal: 720 } } });
     await listDevices();
+    var track = camStream.getVideoTracks()[0];
+    if (!id && NOT_COLOUR.test(track.label)) {
+      var devices = await navigator.mediaDevices.enumerateDevices();
+      var colour = devices.filter(function (d) { return d.kind === "videoinput" && d.label && !NOT_COLOUR.test(d.label); })[0];
+      if (colour) {
+        stopStream(camStream);
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: colour.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        $("sel-cam").value = colour.deviceId;
+      }
+    }
+    camVideo.srcObject = camStream;
+    var p = camVideo.play();
+    if (p && p.catch) { p.catch(function () {}); }
   }
   if (senders["camera"]) { await senders["camera"].replaceTrack(camStream ? camStream.getVideoTracks()[0] : null); }
 }
@@ -168,6 +202,7 @@ function stopSharing() {
   stopStream(screenStream); screenStream = null;
   stopStream(micStream); micStream = null;
   stopStream(camStream); camStream = null;
+  camVideo.srcObject = null;
   if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; }
   senders = {};
   lastBytes = {};
@@ -192,7 +227,7 @@ async function showStats() {
     var kbps = prev ? Math.round((s.bytesSent - prev.bytes) * 8 / ((s.timestamp - prev.ts) / 1000) / 1000) : 0;
     lastBytes[s.id] = { bytes: s.bytesSent, ts: s.timestamp };
     var size = s.kind === "video" ? (" " + (s.frameWidth || 0) + "x" + (s.frameHeight || 0) + " " + Math.round(s.framesPerSecond || 0) + " fps") : "";
-    lines.push(name + ": " + s.bytesSent + " bytes sent, " + kbps + " kbps" + size + (s.qualityLimitationReason && s.qualityLimitationReason !== "none" ? " limited by " + s.qualityLimitationReason : ""));
+    lines.push(name + ": " + s.bytesSent + " bytes sent, " + kbps + " kbps" + (s.targetBitrate ? " target " + Math.round(s.targetBitrate / 1000) + " kbps" : "") + size + (s.qualityLimitationReason && s.qualityLimitationReason !== "none" ? " limited by " + s.qualityLimitationReason : ""));
   });
   var pair = pairId && report.get(pairId);
   if (pair) {
@@ -201,6 +236,13 @@ async function showStats() {
       ", remote " + (r ? r.candidateType : "?") + ", rtt " + Math.round((pair.currentRoundTripTime || 0) * 1000) + " ms, available out " +
       Math.round((pair.availableOutgoingBitrate || 0) / 1000) + " kbps");
   }
+  var cams = Array.prototype.slice.call($("sel-cam").options).filter(function (o) { return o.value; }).map(function (o) { return o.textContent; });
+  var camTrack = camStream && camStream.getVideoTracks()[0];
+  lines.push("cameras listed: " + (cams.length ? cams.join(", ") : "none"));
+  if (camTrack) {
+    var b = camBrightness();
+    lines.push("camera in use: " + camTrack.label + ", muted " + camTrack.muted + ", enabled " + camTrack.enabled + ", brightness " + (b === null ? "n/a" : b));
+  }
   $("stats").textContent = lines.join("\n") || "No statistics yet.";
 }
 
@@ -208,6 +250,12 @@ $("b-share").addEventListener("click", function () {
   startSharing().catch(function (e) { setState("error"); $("stats").textContent = e.name + ": " + e.message; });
 });
 $("b-stop").addEventListener("click", stopSharing);
+$("sel-mic").addEventListener("change", function () {
+  if ($("s-mic").checked) { switchMic(true).catch(function (e) { $("stats").textContent = e.name + ": " + e.message; }); }
+});
+$("sel-cam").addEventListener("change", function () {
+  if ($("s-cam").checked) { switchCam(true).catch(function (e) { $("stats").textContent = e.name + ": " + e.message; }); }
+});
 $("s-mic").addEventListener("change", function () {
   switchMic($("s-mic").checked).catch(function (e) { $("s-mic").checked = false; $("stats").textContent = e.name + ": " + e.message; });
 });

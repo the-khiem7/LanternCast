@@ -22,7 +22,7 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-//go:embed web/test.html web/send.html web/scene.html
+//go:embed web/test.html web/send.html web/scene.html web/motion.html
 var webFS embed.FS
 
 const maxReports = 50
@@ -226,6 +226,7 @@ func newMux(store *reportStore, h *hub) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /s/test", servePage("test.html"))
 	mux.HandleFunc("GET /s/send", servePage("send.html"))
+	mux.HandleFunc("GET /s/motion", servePage("motion.html"))
 	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {
@@ -257,8 +258,26 @@ func newMux(store *reportStore, h *hub) http.Handler {
 }
 
 // newSceneMux serves the OBS side: the scene page and the viewer signaling.
-func newSceneMux(h *hub) http.Handler {
+func newSceneMux(h *hub, statsOut io.Writer) http.Handler {
 	mux := http.NewServeMux()
+	var statsMu sync.Mutex
+	mux.HandleFunc("POST /stats", func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
+		if err != nil {
+			http.Error(w, "body too large or unreadable", http.StatusBadRequest)
+			return
+		}
+		var v map[string]any
+		if err := json.Unmarshal(body, &v); err != nil {
+			http.Error(w, "invalid JSON object", http.StatusBadRequest)
+			return
+		}
+		compact, _ := json.Marshal(v)
+		statsMu.Lock()
+		fmt.Fprintf(statsOut, "%s scene-stats %s\n", time.Now().Format("15:04:05.000"), compact)
+		statsMu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /scene", servePage("scene.html"))
 	mux.HandleFunc("POST /view", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
@@ -273,8 +292,8 @@ func newSceneMux(h *hub) http.Handler {
 
 // serveScene runs the plain HTTP server of the OBS page on ln until it fails or is closed. The
 // listener must be on a loopback address (checked by the caller).
-func serveScene(ln net.Listener, h *hub) error {
-	srv := &http.Server{Handler: newSceneMux(h), ReadHeaderTimeout: 10 * time.Second}
+func serveScene(ln net.Listener, h *hub, statsOut io.Writer) error {
+	srv := &http.Server{Handler: newSceneMux(h, statsOut), ReadHeaderTimeout: 10 * time.Second}
 	err := srv.Serve(ln)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

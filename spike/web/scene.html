@@ -8,7 +8,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: #
 #screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: contain; background: #000; }
 #camera { position: absolute; right: 24px; bottom: 24px; width: 20%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
 .hidden { display: none; }
-#stats { position: absolute; left: 12px; top: 12px; font: 20px/1.3 monospace; color: #0f0; background: rgba(0, 0, 0, 0.6); padding: 6px 10px; white-space: pre; }
+#stats { position: absolute; left: 12px; top: 60px; font: 20px/1.3 monospace; color: #0f0; background: rgba(0, 0, 0, 0.6); padding: 6px 10px; white-space: pre; }
 </style>
 </head>
 <body>
@@ -17,17 +17,26 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: #
 <div id="stats" class="hidden"></div>
 <script>
 "use strict";
-var showStats = new URLSearchParams(location.search).get("stats") === "1";
+var params = new URLSearchParams(location.search);
+var showStats = params.get("stats") === "1";
+var measureLatency = params.get("latency") === "1";
 var pc = null;
 var retryTimer = null;
 var statsTimer = null;
+var postTimer = null;
 var audioEls = [];
+var latencies = [];
+var latencyBad = 0;
+var lastSummary = {};
+var cameraBrightness = null;
 
 function el(id) { return document.getElementById(id); }
 
+// A video box is shown only once its track is live and unmuted and a first frame has a size,
+// so an empty box is never drawn over the scene.
 function setVisible(video) {
   var track = video.srcObject && video.srcObject.getVideoTracks()[0];
-  var live = track && !track.muted && track.readyState === "live";
+  var live = track && !track.muted && track.readyState === "live" && video.videoWidth > 0;
   video.classList.toggle("hidden", !live);
 }
 
@@ -38,7 +47,12 @@ function attachVideo(id, stream, track) {
   track.onmute = update;
   track.onunmute = update;
   track.onended = update;
+  v.onloadeddata = update;
+  v.onresize = update;
   update();
+  var p = v.play();
+  if (p && p.catch) { p.catch(function () {}); }
+  if (id === "screen" && measureLatency) { startLatency(v); }
 }
 
 function attachAudio(stream) {
@@ -51,8 +65,68 @@ function attachAudio(stream) {
   if (p && p.catch) { p.catch(function () {}); }
 }
 
+// Average brightness (0 to 255) of a video element, from a 32 x 18 canvas.
+var lumaCanvas = document.createElement("canvas");
+lumaCanvas.width = 32; lumaCanvas.height = 18;
+function brightness(video) {
+  if (!video.videoWidth) { return null; }
+  var x = lumaCanvas.getContext("2d", { willReadFrequently: true });
+  x.drawImage(video, 0, 0, 32, 18);
+  var d = x.getImageData(0, 0, 32, 18).data, sum = 0;
+  for (var i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
+  return Math.round(sum / (d.length / 4));
+}
+
+// Latency: the motion page draws Date.now() as a strip of 50 squares along the top (white,
+// black, then 48 bits, high bit first). Decode it from every received screen frame.
+var stripCanvas = document.createElement("canvas");
+function decodeStrip(video) {
+  var vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) { return null; }
+  var sh = Math.max(4, Math.round(vh * 40 / 1080));
+  if (stripCanvas.width !== vw || stripCanvas.height !== sh) { stripCanvas.width = vw; stripCanvas.height = sh; }
+  var x = stripCanvas.getContext("2d", { willReadFrequently: true });
+  x.drawImage(video, 0, 0, vw, sh, 0, 0, vw, sh);
+  var row = x.getImageData(0, Math.floor(sh / 2), vw, 1).data;
+  var sq = vw / 50, bits = [];
+  for (var i = 0; i < 50; i++) {
+    var px = Math.floor((i + 0.5) * sq) * 4;
+    var l = 0.299 * row[px] + 0.587 * row[px + 1] + 0.114 * row[px + 2];
+    if (l > 80 && l < 175) { return null; }
+    bits.push(l >= 128 ? 1 : 0);
+  }
+  if (bits[0] !== 1 || bits[1] !== 0) { return null; }
+  var t = 0;
+  for (var b = 2; b < 50; b++) { t = t * 2 + bits[b]; }
+  return t;
+}
+
+function startLatency(video) {
+  if (!video.requestVideoFrameCallback) { return; }
+  var onFrame = function () {
+    var sent = decodeStrip(video);
+    var now = Date.now();
+    if (sent !== null && now - sent >= 0 && now - sent < 10000) {
+      latencies.push(now - sent);
+      if (latencies.length > 120) { latencies.shift(); }
+    } else {
+      latencyBad++;
+    }
+    video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+
+function latencySummary() {
+  if (!latencies.length) { return null; }
+  var s = latencies.slice().sort(function (a, b) { return a - b; });
+  var q = function (p) { return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+  return { n: s.length, min: s[0], median: q(0.5), p95: q(0.95), max: s[s.length - 1], undecoded: latencyBad };
+}
+
 function teardown() {
   if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+  if (postTimer) { clearInterval(postTimer); postTimer = null; }
   if (pc) { pc.onconnectionstatechange = null; pc.ontrack = null; pc.close(); pc = null; }
   audioEls.forEach(function (a) { a.srcObject = null; a.remove(); });
   audioEls = [];
@@ -103,33 +177,52 @@ async function connect() {
     scheduleRetry();
     return;
   }
-  if (showStats) { startStats(conn); }
+  if (showStats || measureLatency) { startStats(conn); }
 }
 
 function startStats(conn) {
   var box = el("stats");
-  box.classList.remove("hidden");
+  if (showStats) { box.classList.remove("hidden"); }
   var last = {};
   statsTimer = setInterval(async function () {
     var lines = [];
+    var summary = { tracks: [] };
     var report = await conn.getStats();
     report.forEach(function (s) {
-      if (s.type === "inbound-rtp" && s.kind === "video") {
+      if (s.type === "inbound-rtp") {
         var prev = last[s.id];
         var kbps = prev ? Math.round((s.bytesReceived - prev.bytes) * 8 / ((s.timestamp - prev.ts) / 1000) / 1000) : 0;
         last[s.id] = { bytes: s.bytesReceived, ts: s.timestamp };
-        lines.push("video " + (s.frameWidth || 0) + "x" + (s.frameHeight || 0) + " " + Math.round(s.framesPerSecond || 0) + " fps " +
-          kbps + " kbps lost " + (s.packetsLost || 0));
-      }
-      if (s.type === "inbound-rtp" && s.kind === "audio") {
-        lines.push("audio lost " + (s.packetsLost || 0) + " level " + (s.audioLevel !== undefined ? s.audioLevel.toFixed(3) : "n/a"));
+        var t = { kind: s.kind, mid: s.mid, kbps: kbps, lost: s.packetsLost || 0 };
+        if (s.kind === "video") {
+          t.width = s.frameWidth || 0; t.height = s.frameHeight || 0; t.fps = Math.round(s.framesPerSecond || 0);
+          lines.push("video " + t.width + "x" + t.height + " " + t.fps + " fps " + kbps + " kbps lost " + t.lost);
+        } else {
+          t.level = s.audioLevel !== undefined ? Number(s.audioLevel.toFixed(3)) : null;
+          lines.push("audio lost " + t.lost + " level " + (t.level !== null ? t.level : "n/a"));
+        }
+        summary.tracks.push(t);
       }
       if (s.type === "candidate-pair" && s.nominated && s.state === "succeeded") {
-        lines.push("pair rtt " + Math.round((s.currentRoundTripTime || 0) * 1000) + " ms");
+        summary.rttMs = Math.round((s.currentRoundTripTime || 0) * 1000);
+        lines.push("pair rtt " + summary.rttMs + " ms");
       }
     });
+    cameraBrightness = brightness(el("camera"));
+    summary.cameraBrightness = cameraBrightness;
+    summary.cameraShown = !el("camera").classList.contains("hidden");
+    lines.push("camera brightness " + (cameraBrightness === null ? "n/a" : cameraBrightness) + (summary.cameraShown ? "" : " (box hidden)"));
+    var lat = latencySummary();
+    if (measureLatency) {
+      summary.latencyMs = lat;
+      lines.push(lat ? ("delay ms min " + lat.min + " median " + lat.median + " p95 " + lat.p95 + " max " + lat.max + " (n " + lat.n + ")") : "delay: no strip decoded");
+    }
+    lastSummary = summary;
     box.textContent = lines.join("\n");
   }, 1000);
+  postTimer = setInterval(function () {
+    fetch("/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lastSummary) }).catch(function () {});
+  }, 5000);
 }
 
 connect();

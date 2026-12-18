@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -402,7 +403,7 @@ func TestSignalAndViewHandlers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	sceneSrv := httptest.NewServer(newSceneMux(h))
+	sceneSrv := httptest.NewServer(newSceneMux(h, io.Discard))
 	defer sceneSrv.Close()
 	if !strings.HasPrefix(sceneSrv.Listener.Addr().String(), "127.0.0.1:") {
 		t.Fatalf("test scene server not on loopback: %s", sceneSrv.Listener.Addr())
@@ -486,7 +487,7 @@ func TestPages(t *testing.T) {
 	client, base, _ := startTestServer(t, &out)
 	h, _ := newHub(hubOptions{loopbackOnly: true})
 	defer h.Close()
-	sceneSrv := httptest.NewServer(newSceneMux(h))
+	sceneSrv := httptest.NewServer(newSceneMux(h, io.Discard))
 	defer sceneSrv.Close()
 
 	code, send := get(t, client, base+"/s/send")
@@ -494,7 +495,7 @@ func TestPages(t *testing.T) {
 		t.Fatalf("/s/send = %d", code)
 	}
 	for _, s := range []string{"Share screen", "Include screen audio", "Microphone", "Camera", "getDisplayMedia", "getUserMedia", "enumerateDevices",
-		"maxBitrate = 10000000", "maxFramerate = 60", `contentHint = "detail"`, "getStats", "/signal", "setInterval"} {
+		"maxBitrate = maxBitrate", "10000000", "1500000", "maxFramerate = maxBitrate >= 10000000 ? 60 : 30", `contentHint = "detail"`, "getStats", "/signal", "setInterval"} {
 		if !strings.Contains(send, s) {
 			t.Errorf("send page lacks %q", s)
 		}
@@ -568,6 +569,99 @@ func TestMediaIPFilter(t *testing.T) {
 	for _, ip := range []string{"192.168.1.11", "10.0.0.1", "169.254.1.1", "0.0.0.0", "fe80::1"} {
 		if keep(net.ParseIP(ip)) {
 			t.Errorf("%s kept", ip)
+		}
+	}
+}
+
+func TestSceneStatsEndpoint(t *testing.T) {
+	h, err := newHub(hubOptions{loopbackOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	var out bytes.Buffer
+	var mu sync.Mutex
+	srv := httptest.NewServer(newSceneMux(h, writerFunc(func(p []byte) (int, error) { mu.Lock(); defer mu.Unlock(); return out.Write(p) })))
+	defer srv.Close()
+	if !strings.HasPrefix(srv.Listener.Addr().String(), "127.0.0.1:") {
+		t.Fatalf("not on loopback: %s", srv.Listener.Addr())
+	}
+	resp, err := http.Post(srv.URL+"/stats", "application/json", strings.NewReader(`{"latencyMs":{"min":20,"median":35,"p95":60,"max":80},"cameraBrightness":97}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status %d", resp.StatusCode)
+	}
+	mu.Lock()
+	got := out.String()
+	mu.Unlock()
+	if !strings.Contains(got, "scene-stats ") || !strings.Contains(got, `"median":35`) || !strings.Contains(got, `"cameraBrightness":97`) || strings.Count(got, "\n") != 1 {
+		t.Errorf("printed %q", got)
+	}
+	for _, bad := range []string{"not json", strings.Repeat("x", 20<<10)} {
+		r, err := http.Post(srv.URL+"/stats", "application/json", strings.NewReader(bad))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusBadRequest {
+			t.Errorf("bad body gave %d", r.StatusCode)
+		}
+	}
+	r, err := http.Get(srv.URL + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if r.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("GET /stats gave %d", r.StatusCode)
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestMotionAndMeasurementPages(t *testing.T) {
+	var out bytes.Buffer
+	client, base, _ := startTestServer(t, &out)
+	code, motion := get(t, client, base+"/s/motion")
+	if code != 200 {
+		t.Fatalf("/s/motion = %d", code)
+	}
+	for _, s := range []string{"requestAnimationFrame", "Date.now()", "STRIP_SQUARES = 50", "BITS = 48", "var bits = [1, 0]", "requestFullscreen", "Full screen"} {
+		if !strings.Contains(motion, s) {
+			t.Errorf("motion page lacks %q", s)
+		}
+	}
+	for _, bad := range []string{"fetch(", "XMLHttpRequest", "WebSocket", "http://", "https://", "Math.random"} {
+		if strings.Contains(motion, bad) {
+			t.Errorf("motion page contains %q", bad)
+		}
+	}
+	_, send := get(t, client, base+"/s/send")
+	for _, s := range []string{"NOT_COLOUR", "virtual", `"sel-cam").addEventListener("change"`, "camBrightness", "cameras listed", "camera in use", "targetBitrate"} {
+		if !strings.Contains(send, s) {
+			t.Errorf("send page lacks %q", s)
+		}
+	}
+	h, _ := newHub(hubOptions{loopbackOnly: true})
+	defer h.Close()
+	srv := httptest.NewServer(newSceneMux(h, io.Discard))
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/scene")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	b.ReadFrom(resp.Body)
+	resp.Body.Close()
+	scene := b.String()
+	for _, s := range []string{`params.get("latency") === "1"`, "requestVideoFrameCallback", "decodeStrip", "latencySummary", "p95", `fetch("/stats"`, "cameraBrightness", "video.videoWidth > 0"} {
+		if !strings.Contains(scene, s) {
+			t.Errorf("scene page lacks %q", s)
 		}
 	}
 }

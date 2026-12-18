@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LanternCast motion test</title>
+<style>
+html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 100%; height: 100%; }
+canvas { display: block; position: absolute; left: 0; top: 0; }
+#go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 24px system-ui, sans-serif; padding: 12px 24px; z-index: 2; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="go" type="button">Full screen</button>
+<script>
+"use strict";
+// Time strip: STRIP_SQUARES squares along the top edge, each 1/50 of the page width and 40 px high.
+// Square 0 is white and square 1 is black (start pattern); squares 2..49 carry Date.now() in
+// milliseconds as 48 bits, highest bit first, white = 1. Below the strip: scrolling noise bands
+// and a moving gradient, so the encoder needs a high bitrate. Nothing is fetched or sent.
+var STRIP_SQUARES = 50, STRIP_H = 40, BITS = 48;
+var c = document.getElementById("c");
+var ctx = c.getContext("2d");
+var noise = null, noiseW = 0, noiseH = 0;
+
+function resize() {
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+  noiseW = c.width; noiseH = 256;
+  var off = document.createElement("canvas");
+  off.width = noiseW; off.height = noiseH;
+  var octx = off.getContext("2d");
+  var img = octx.createImageData(noiseW, noiseH);
+  var seed = 12345;
+  for (var i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    var v = (seed >> 16) & 255;
+    img.data[i] = v; img.data[i + 1] = (v * 7) & 255; img.data[i + 2] = (v * 13) & 255; img.data[i + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  noise = off;
+}
+
+function drawStrip(now) {
+  var w = c.width / STRIP_SQUARES;
+  var bits = [1, 0];
+  for (var b = BITS - 1; b >= 0; b--) { bits.push(Math.floor(now / Math.pow(2, b)) % 2); }
+  for (var i = 0; i < STRIP_SQUARES; i++) {
+    ctx.fillStyle = bits[i] ? "#fff" : "#000";
+    ctx.fillRect(Math.floor(i * w), 0, Math.ceil(w), STRIP_H);
+  }
+}
+
+function frame() {
+  var now = Date.now();
+  var t = now / 1000;
+  var h = c.height - STRIP_H;
+  // Moving gradient background.
+  var gx = (Math.sin(t * 0.7) * 0.5 + 0.5) * c.width;
+  var g = ctx.createLinearGradient(gx - c.width, 0, gx + c.width, h);
+  g.addColorStop(0, "#102040"); g.addColorStop(0.5, "#e0a030"); g.addColorStop(1, "#204010");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, STRIP_H, c.width, h);
+  // Scrolling noise bands, each moving at its own speed.
+  var bands = 4, bandH = Math.floor(h / (bands * 2));
+  for (var k = 0; k < bands; k++) {
+    var y = STRIP_H + bandH * (2 * k) + bandH / 2;
+    var speed = 120 + 90 * k;
+    var off = Math.floor((t * speed) % noiseW);
+    var sy = (k * 61) % (noiseH - bandH > 0 ? noiseH - bandH : 1);
+    ctx.drawImage(noise, off, sy, noiseW - off, Math.min(bandH, noiseH), 0, y, noiseW - off, bandH);
+    ctx.drawImage(noise, 0, sy, off, Math.min(bandH, noiseH), noiseW - off, y, off, bandH);
+  }
+  drawStrip(now);
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("resize", resize);
+document.getElementById("go").addEventListener("click", function () {
+  var btn = this;
+  var p = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null;
+  btn.style.display = "none";
+  if (p && p.catch) { p.catch(function () { btn.style.display = ""; }); }
+});
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
