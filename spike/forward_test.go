@@ -545,3 +545,29 @@ func TestPages(t *testing.T) {
 		}
 	}
 }
+
+func TestParseMediaIP(t *testing.T) {
+	assigned := []net.IP{net.ParseIP("192.168.1.10"), net.ParseIP("127.0.0.1"), net.ParseIP("8.8.8.8"), net.ParseIP("169.254.1.1")}
+	if ip, err := parseMediaIP("192.168.1.10", assigned); err != nil || ip.String() != "192.168.1.10" {
+		t.Errorf("valid address: ip=%v err=%v", ip, err)
+	}
+	for _, bad := range []string{"0.0.0.0", "127.0.0.1", "8.8.8.8", "169.254.1.1", "192.168.1.11", "::1", "fe80::1", "example.com"} {
+		if ip, err := parseMediaIP(bad, assigned); err == nil || ip != nil {
+			t.Errorf("%q accepted (ip=%v)", bad, ip)
+		}
+	}
+}
+
+func TestMediaIPFilter(t *testing.T) {
+	keep := mediaIPFilter(net.ParseIP("192.168.1.10"))
+	for _, ip := range []string{"192.168.1.10", "127.0.0.1"} {
+		if !keep(net.ParseIP(ip)) {
+			t.Errorf("%s dropped", ip)
+		}
+	}
+	for _, ip := range []string{"192.168.1.11", "10.0.0.1", "169.254.1.1", "0.0.0.0", "fe80::1"} {
+		if keep(net.ParseIP(ip)) {
+			t.Errorf("%s kept", ip)
+		}
+	}
+}

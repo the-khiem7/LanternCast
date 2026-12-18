@@ -40,6 +40,9 @@ type hubOptions struct {
 	mdns bool
 	// loopbackOnly restricts ICE to the loopback interface (the default of run B1).
 	loopbackOnly bool
+	// mediaIP, when set, is the one non-loopback address the ICE UDP sockets may use besides
+	// loopback (run B1 with a browser on the same PC, whose candidates are never on loopback).
+	mediaIP net.IP
 	// pliInterval is the time between keyframe requests while no keyframe has arrived.
 	pliInterval time.Duration
 	logf        func(format string, args ...any)
@@ -132,7 +135,10 @@ func newAPI(opts hubOptions) (*webrtc.API, error) {
 	}
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
 	se.SetIncludeLoopbackCandidate(true)
-	if opts.loopbackOnly {
+	switch {
+	case opts.mediaIP != nil:
+		se.SetIPFilter(mediaIPFilter(opts.mediaIP))
+	case opts.loopbackOnly:
 		loop := loopbackInterfaceNames()
 		se.SetInterfaceFilter(func(name string) bool { return loop[name] })
 		se.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
@@ -143,6 +149,11 @@ func newAPI(opts hubOptions) (*webrtc.API, error) {
 		se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	}
 	return webrtc.NewAPI(webrtc.WithMediaEngine(m), webrtc.WithInterceptorRegistry(ir), webrtc.WithSettingEngine(se)), nil
+}
+
+// mediaIPFilter keeps loopback addresses and the one media address.
+func mediaIPFilter(media net.IP) func(net.IP) bool {
+	return func(ip net.IP) bool { return ip.IsLoopback() || ip.Equal(media) }
 }
 
 func loopbackInterfaceNames() map[string]bool {

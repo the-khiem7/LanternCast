@@ -65,6 +65,15 @@ func parseLANIP(value string, assigned []net.IP) (net.IP, error) {
 	return nil, fmt.Errorf("invalid -lan-ip %q: not assigned to a network interface of this machine", value)
 }
 
+// parseMediaIP validates the -media-ip value with the same rules as -lan-ip.
+func parseMediaIP(value string, assigned []net.IP) (net.IP, error) {
+	ip, err := parseLANIP(value, assigned)
+	if err != nil {
+		return nil, fmt.Errorf("-media-ip: %w", err)
+	}
+	return ip, nil
+}
+
 func isPrivateIPv4(ip net.IP) bool {
 	for _, cidr := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} {
 		_, n, _ := net.ParseCIDR(cidr)
