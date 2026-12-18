@@ -90,7 +90,8 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 ## Next action
 
 - Phase 1 is closed (LCS-D20). The owner started Phase 2 on 2026-12-18 and allowed the one-time download of Wails v3 and its dependencies (LCS-D21).
-- Now: Phase 2 step 1, the app skeleton (Go + Wails v3), moving the spike's server and forwarding code into the app, build only.
+- Now: Phase 2 step 2, network and certificate with regeneration on address change (loopback listeners only, no firewall rule).
+- Step 1 done 2026-12-18 (commits 3e0d9d1, aeaf9f7, e7c9935): spike code moved into `internal/host`, Wails v3 beta.8 skeleton builds, tests pass, layout in `lanterncast.sourcecode.md`.
 
 ## Resume notes (how work is done here)
 

@@ -44,7 +44,7 @@ Simplest setup the core must work on: one host laptop, one speaker, one Wi-Fi ne
 
 ## Current truth
 
-- A small spike exists (Go standard library only): an HTTPS test server with a bare capture test page, which listens on loopback or on one chosen private LAN address. Capture after the certificate bypass works in Chrome and Edge on one tested company laptop (LCS-D15). The spike also forwards the speaker's screen, microphone and camera with pion to an OBS page, tested with the real OBS on the host PC at about 10 Mbps (LCS-D18, LCS-D19). Phase 1 is closed (LCS-D20). The product (host window, real speaker page, OBS page) is not built. Sketches for the speaker page and the host window are approved (LCS-D12, docs/sketches/README.md). Everything else below is planned.
+- A small spike exists (Go standard library only): an HTTPS test server with a bare capture test page, which listens on loopback or on one chosen private LAN address. Capture after the certificate bypass works in Chrome and Edge on one tested company laptop (LCS-D15). The spike also forwards the speaker's screen, microphone and camera with pion to an OBS page, tested with the real OBS on the host PC at about 10 Mbps (LCS-D18, LCS-D19). Phase 1 is closed (LCS-D20). Phase 2 step 1 is done: the spike's server and forwarding code live in `internal/host` and a Wails v3 app skeleton builds (not run); see `lanterncast.sourcecode.md`. The product (host window, real speaker page, OBS page) is not built. Sketches for the speaker page and the host window are approved (LCS-D12, docs/sketches/README.md). Everything else below is planned.
 
 ## Target
 
