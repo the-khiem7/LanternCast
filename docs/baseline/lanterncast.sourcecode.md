@@ -9,7 +9,7 @@ code_ref: "unknown"
 
 # LanternCast - Source code
 
-## Repository layout (Phase 2, steps 1 and 2)
+## Repository layout (Phase 2, steps 1 to 3)
 
 | Path | What it holds |
 |---|---|
@@ -17,6 +17,7 @@ code_ref: "unknown"
 | `frontend/dist/` | The host window's files, embedded with `go:embed`. Plain files, no node build. Holds a placeholder page until step 4. |
 | `internal/host/` | The spike's server and forwarding code, moved here unchanged except for the package name. `run.go` is the former spike `main`, now `host.Start(Config)` and `Server.Close`. |
 | `internal/host/network.go` | Step 2. Reads the interface addresses (`SystemIfaces`, injectable), keeps the private IPv4 addresses of interfaces that are up (`DetectNetwork`, active address = first one), polls every 2 s and reports a change (`WatchNetwork`), and holds the certificate (`certStore`) that is regenerated when the address set changes. `serveCerts` in `server.go` picks the certificate per connection, so a new connection gets the new one. |
+| `internal/host/web/speaker.html`, `speaker-logic.js` | Step 3. The real speaker page at `/s/<id>` (Daylight look, both states) and its pure logic (caps, camera choice, badge text, screen audio state), served at `/assets/speaker-logic.js`. `speaker_logic.test.js` tests the logic with `node --test` (skipped when node is missing); `speaker_test.go` tests the routes and the served page. Switches and streams: a stream exists only while sharing; before sharing a switch only asks the browser for permission and releases the device. |
 | `internal/host/web/` | The speaker test page, the OBS page and the motion page of the spike, embedded. Step 3 and step 5 replace them. |
 | `Taskfile.yml` | The one `build` task that `wails3 build` runs (`go build`, tags `production`, output `bin/lanterncast.exe`). No installer, icon or signing yet (Phase 5). |
 | `scripts/build.ps1` | Builds the app to a temporary folder. Run it with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1`. |

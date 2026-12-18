@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanternCast</title>
+<style>
+:root{--ink:#1c1f26;--mute:#6b7280;--line:#e9e5dd;--bg:#fbfaf8;--lan:#d9822b;--ok:#2f8f5b;--rec:#e5484d}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;height:68px;padding:0 44px;flex:none}
+.logo{font-size:22px;font-weight:600}.logo b{color:var(--lan);font-weight:600}
+.status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px #2f8f5b22;display:inline-block}
+.dot.off{background:#cfc9bd;box-shadow:none}
+main{flex:1;width:100%;max-width:992px;margin:8px auto 0;padding:0 16px 24px;display:flex;flex-direction:column;align-items:center}
+.stage{width:100%;aspect-ratio:16/9;border-radius:22px;background:linear-gradient(160deg,#f1ede4,#e9e3d6);box-shadow:0 1px 0 #fff inset,0 24px 60px -24px #3a2c1a40,0 0 0 1px var(--line);position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--mute);overflow:hidden}
+.stage h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.5px;color:var(--ink)}
+.stage p{margin:0 0 16px;color:var(--mute);max-width:420px;text-align:center}
+.stage.live{background:linear-gradient(160deg,#ece7dc,#e2dccf)}
+#screenv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1c1f26}
+.badge{position:absolute;left:18px;top:16px;background:#1c1f26d9;color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums;z-index:2}
+.rdot{width:7px;height:7px;border-radius:50%;background:var(--rec)}
+.pip{position:absolute;right:18px;bottom:18px;width:20%;aspect-ratio:16/9;border-radius:12px;background:#d6cfbf;border:2px solid #fff;overflow:hidden;z-index:2}
+.pip video{width:100%;height:100%;object-fit:cover;display:block}
+.dock{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;align-items:center;background:#fff;border-radius:22px;padding:10px;margin-top:24px;box-shadow:0 12px 40px -12px #3a2c1a40,0 0 0 1px var(--line);position:relative}
+.tg{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);position:relative;height:48px}
+.tg.on{background:var(--lan);border-color:var(--lan);color:#fff}
+.tg.dis{color:var(--mute);background:#f6f4ef}
+button{font:inherit;color:inherit;cursor:pointer}
+.t{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px 0 14px;border:0;background:none;border-radius:13px;font-weight:600;font-size:14px;white-space:nowrap}
+.t:disabled{cursor:default}
+.t svg,.chev svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.chev{height:46px;width:30px;border:0;background:none;border-radius:0 13px 13px 0;display:flex;align-items:center;justify-content:center;padding:0}
+.chev svg{width:16px;height:16px}
+.tg .t{border-radius:13px 0 0 13px}
+.tg.nochev .t{border-radius:13px}
+.mini{width:30px;height:18px;border-radius:9px;background:#d9d4c8;position:relative;flex:none;margin-left:2px}
+.mini::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tg.on .mini{background:#ffffff55}.tg.on .mini::after{left:14px}
+.sep{width:1px;height:28px;background:var(--line)}
+.btn{display:inline-flex;align-items:center;gap:10px;height:48px;border-radius:14px;padding:0 18px;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff;white-space:nowrap}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.share{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.stop{border-color:var(--rec);color:#c0262c}
+.btn.big{height:50px;padding:0 24px;font-size:15px;border-radius:14px}
+:is(button):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tg.on :focus-visible{outline-color:#fff;outline-offset:-4px}
+.pop{position:absolute;left:0;bottom:calc(100% + 12px);min-width:260px;background:#fff;border-radius:16px;box-shadow:0 20px 50px -14px #3a2c1a55,0 0 0 1px var(--line);padding:8px;z-index:5;color:var(--ink)}
+.pop[hidden]{display:none}
+.pop h4{margin:8px 10px 6px;font-size:13px;color:var(--mute);font-weight:600}
+.pop button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;padding:9px 10px;border-radius:9px;border:0;background:none;font-size:14px}
+.pop button:hover{background:#f6f2ea}
+.pop button[aria-checked="true"]{background:#fbf1e4}
+.pop button[aria-checked="true"]::after{content:"\2713";color:var(--lan);font-weight:700}
+.pop button:focus-visible{outline-offset:-3px}
+.meta{margin-top:16px;text-align:center;color:var(--mute);font-size:13px}
+.note{min-height:20px;margin-top:4px;text-align:center;color:#a1262c;font-size:13px}
+[hidden]{display:none !important}
+@media (max-width:700px){header{padding:0 16px}.stage h1{font-size:22px}.stage p{font-size:14px}}
+@media (prefers-reduced-motion:no-preference){.tg,.mini,.mini::after{transition:background .12s,left .12s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>Lan</b>ternCast</div>
+  <div class="status" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="status">Connected to the host</span></div>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <div id="before" style="display:contents">
+      <h1>Ready when you are</h1>
+      <p>Choose a screen, window or tab to share. Then switch on your microphone or camera if the audience should hear or see you.</p>
+      <button class="btn share big" id="share-big" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Share screen</button>
+    </div>
+    <video id="screenv" muted playsinline hidden aria-label="Your shared screen"></video>
+    <span class="badge" id="badge" hidden><span class="rdot"></span><span id="badge-text">Sending</span></span>
+    <div class="pip" id="pip" hidden><video id="camv" muted playsinline aria-label="Your camera"></video></div>
+  </div>
+
+  <div class="dock" role="group" aria-label="Sharing controls">
+    <div class="tg" id="g-mic">
+      <button class="t" id="t-mic" type="button" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Microphone</span><span class="mini"></span></button>
+      <button class="chev" id="c-mic" type="button" aria-label="Choose microphone" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="pop" id="p-mic" role="menu" aria-label="Microphone" hidden></div>
+    </div>
+    <div class="tg" id="g-cam">
+      <button class="t" id="t-cam" type="button" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><span>Camera</span><span class="mini"></span></button>
+      <button class="chev" id="c-cam" type="button" aria-label="Choose camera" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="pop" id="p-cam" role="menu" aria-label="Camera" hidden></div>
+    </div>
+    <div class="tg nochev" id="g-aud">
+      <button class="t" id="t-aud" type="button" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg><span id="l-aud">Screen audio</span><span class="mini"></span></button>
+    </div>
+    <div class="sep"></div>
+    <button class="btn share" id="share-dock" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Share screen</button>
+    <button class="btn stop" id="stop" type="button" hidden>Stop sharing</button>
+  </div>
+  <div class="meta" id="meta">Screen audio is only available when your browser allows it. This page only sends.</div>
+  <div class="note" id="note" role="alert"></div>
+</main>
+<script src="/assets/speaker-logic.js"></script>
+<script>
+"use strict";
+(function () {
+  var L = window.LCSpeaker;
+  var $ = function (id) { return document.getElementById(id); };
+  var md = navigator.mediaDevices;
+  // The page only sends. It has no audio element and its two video elements are muted previews.
+  var state = { mic: false, cam: false, aud: false, sharing: false, micId: "", camId: "", hasAudioTrack: false };
+  var pc = null, senders = {};
+  var screenStream = null, micStream = null, camStream = null;
+  var lastSample = null, statsTimer = null, hostTimer = null;
+  var devices = [];
+  var capable = L.audioCapable(md && md.getSupportedConstraints ? md.getSupportedConstraints() : null, !!(md && md.getDisplayMedia));
+
+  function note(text) { $("note").textContent = text || ""; }
+  function stopStream(s) { if (s) { s.getTracks().forEach(function (t) { t.stop(); }); } }
+
+  // ---- drawing ----
+  function setSwitch(group, btn, on) {
+    $(group).classList.toggle("on", on);
+    $(btn).setAttribute("aria-checked", on ? "true" : "false");
+  }
+  function drawAudio() {
+    var a = L.screenAudioState({ capable: capable, shared: state.sharing, hasTrack: state.hasAudioTrack, on: state.aud });
+    if (!a.enabled) { state.aud = false; }
+    setSwitch("g-aud", "t-aud", a.on);
+    $("t-aud").disabled = !a.enabled;
+    $("g-aud").classList.toggle("dis", !a.enabled);
+    $("l-aud").textContent = a.label;
+  }
+  function draw() {
+    setSwitch("g-mic", "t-mic", state.mic);
+    setSwitch("g-cam", "t-cam", state.cam);
+    drawAudio();
+    $("stage").classList.toggle("live", state.sharing);
+    $("before").hidden = state.sharing;
+    $("before").style.display = state.sharing ? "none" : "contents";
+    $("screenv").hidden = !state.sharing;
+    $("badge").hidden = !state.sharing;
+    $("pip").hidden = !(state.sharing && state.cam && camStream);
+    $("share-dock").hidden = state.sharing;
+    $("stop").hidden = !state.sharing;
+    $("meta").textContent = state.sharing ? "This page only sends. It never plays sound." : "Screen audio is only available when your browser allows it. This page only sends.";
+  }
+
+  // ---- host reachability (the line at the top right) ----
+  function pingHost() {
+    fetch("/healthz", { cache: "no-store" }).then(function (r) { setHost(r.ok); }, function () { setHost(false); });
+  }
+  function setHost(ok) {
+    $("status").textContent = ok ? "Connected to the host" : "Host not reachable";
+    $("dot").classList.toggle("off", !ok);
+  }
+
+  // ---- devices ----
+  async function refreshDevices() {
+    if (!md || !md.enumerateDevices) { return; }
+    try { devices = await md.enumerateDevices(); } catch (e) { devices = []; }
+    drawPop("mic");
+    drawPop("cam");
+  }
+  function drawPop(which) {
+    var kind = which === "mic" ? "audioinput" : "videoinput";
+    var pop = $("p-" + which);
+    pop.textContent = "";
+    var h = document.createElement("h4");
+    h.textContent = which === "mic" ? "Microphone" : "Camera";
+    pop.appendChild(h);
+    L.deviceItems(devices, kind, which === "mic" ? state.micId : state.camId).forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitemradio");
+      b.setAttribute("aria-checked", it.selected ? "true" : "false");
+      b.textContent = it.name;
+      b.addEventListener("click", function () { chooseDevice(which, it.id); });
+      pop.appendChild(b);
+    });
+  }
+  function closePops(except) {
+    ["mic", "cam"].forEach(function (w) {
+      if (w === except) { return; }
+      $("p-" + w).hidden = true;
+      $("c-" + w).setAttribute("aria-expanded", "false");
+    });
+  }
+  function togglePop(which) {
+    var pop = $("p-" + which);
+    closePops(which);
+    pop.hidden = !pop.hidden;
+    $("c-" + which).setAttribute("aria-expanded", pop.hidden ? "false" : "true");
+    if (!pop.hidden) {
+      drawPop(which);
+      var sel = pop.querySelector('[aria-checked="true"]') || pop.querySelector("button");
+      if (sel) { sel.focus(); }
+    }
+  }
+  async function chooseDevice(which, id) {
+    state[which === "mic" ? "micId" : "camId"] = id;
+    $("p-" + which).hidden = true;
+    $("c-" + which).setAttribute("aria-expanded", "false");
+    $("c-" + which).focus();
+    drawPop(which);
+    if (state.sharing && state[which]) { await (which === "mic" ? attachMic() : attachCam()).catch(report(which)); }
+  }
+  function report(which) {
+    return function (e) {
+      state[which] = false;
+      if (which === "mic") { stopStream(micStream); micStream = null; } else { stopStream(camStream); camStream = null; }
+      note((which === "mic" ? "Microphone" : "Camera") + " could not be switched on: " + (e && e.name ? e.name : e));
+      draw();
+    };
+  }
+
+  // ---- inputs: streams exist only while sharing; before that a switch only asks for permission ----
+  async function attachMic() {
+    stopStream(micStream); micStream = null;
+    if (!state.mic) { if (senders["mic"]) { await senders["mic"].replaceTrack(null); } return; }
+    micStream = await md.getUserMedia({ audio: state.micId ? { deviceId: { exact: state.micId } } : true });
+    if (senders["mic"]) { await senders["mic"].replaceTrack(micStream.getAudioTracks()[0]); }
+    await refreshDevices();
+  }
+  async function attachCam() {
+    stopStream(camStream); camStream = null;
+    $("camv").srcObject = null;
+    if (!state.cam) { if (senders["camera"]) { await senders["camera"].replaceTrack(null); } draw(); return; }
+    var video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    var withId = function (id) { return Object.assign({ deviceId: { exact: id } }, video); };
+    camStream = await md.getUserMedia({ video: state.camId ? withId(state.camId) : video });
+    await refreshDevices();
+    var label = camStream.getVideoTracks()[0].label;
+    if (!state.camId && L.isVirtualCamera(label)) {
+      var better = L.pickCamera(devices);
+      if (better) {
+        stopStream(camStream);
+        camStream = await md.getUserMedia({ video: withId(better) });
+        state.camId = better;
+        drawPop("cam");
+      }
+    }
+    $("camv").srcObject = camStream;
+    var p = $("camv").play(); if (p && p.catch) { p.catch(function () {}); }
+    if (senders["camera"]) { await senders["camera"].replaceTrack(camStream.getVideoTracks()[0]); }
+    draw();
+  }
+  // Before sharing a switch only checks that the browser lets the page use the device and fills the
+  // device list; the device is released at once so that no camera light stays on while nothing is sent.
+  async function probe(which) {
+    var s = await md.getUserMedia(which === "mic" ? { audio: true } : { video: true });
+    s.getTracks().forEach(function (t) { t.stop(); });
+    await refreshDevices();
+  }
+
+  async function onSwitch(which) {
+    state[which] = !state[which];
+    draw();
+    try {
+      if (state.sharing) { await (which === "mic" ? attachMic() : attachCam()); }
+      else if (state[which]) { await probe(which); }
+    } catch (e) { report(which)(e); }
+  }
+
+  function onAudioSwitch() {
+    state.aud = !state.aud;
+    if (senders["screen-audio"] && screenStream) {
+      var t = screenStream.getAudioTracks()[0];
+      senders["screen-audio"].replaceTrack(state.aud && t ? t : null).catch(function () {});
+    }
+    drawAudio();
+  }
+
+  // ---- connection (as in the spike: one offer with four send-only transceivers) ----
+  function newConnection() {
+    pc = new RTCPeerConnection({ iceServers: [] });
+    pc.onconnectionstatechange = function () {
+      if (!pc) { return; }
+      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") { note("The connection to the host dropped."); }
+      else if (pc.connectionState === "connected") { note(""); }
+    };
+    senders = {};
+    ["video", "audio", "audio", "video"].forEach(function (k, i) {
+      senders[L.LABELS[i]] = pc.addTransceiver(k, { direction: "sendonly" }).sender;
+    });
+  }
+  async function limit(label) {
+    var sender = senders[label], cap = L.CAPS[label];
+    var p = sender.getParameters();
+    if (!p.encodings || !p.encodings.length) { p.encodings = [{}]; }
+    p.encodings[0].maxBitrate = cap.maxBitrate;
+    if (cap.maxFramerate) { p.encodings[0].maxFramerate = cap.maxFramerate; }
+    try { await sender.setParameters(p); } catch (e) { /* the browser keeps its own limit */ }
+  }
+  async function negotiate() {
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(function (resolve) {
+      if (pc.iceGatheringState === "complete") { resolve(); return; }
+      pc.onicegatheringstatechange = function () { if (pc && pc.iceGatheringState === "complete") { resolve(); } };
+      setTimeout(resolve, 3000);
+    });
+    var labels = {};
+    pc.getTransceivers().forEach(function (t, i) { labels[t.mid] = L.LABELS[i]; });
+    var res = await fetch("/signal", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "offer", sdp: pc.localDescription.sdp, labels: labels }) });
+    if (!res.ok) { throw new Error("signal " + res.status); }
+    var ans = await res.json();
+    await pc.setRemoteDescription({ type: "answer", sdp: ans.sdp });
+    for (var i = 0; i < L.LABELS.length; i++) { await limit(L.LABELS[i]); }
+  }
+
+  // ---- sharing ----
+  function share() {
+    if (state.sharing) { return; }
+    note("");
+    if (!md || !md.getDisplayMedia) { note("This browser cannot share a screen."); return; }
+    // getDisplayMedia is the first call of the click, so the picker opens at once.
+    var pending = md.getDisplayMedia({
+      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+      audio: capable
+    });
+    pending.then(startSharing, function (e) {
+      if (e && e.name === "NotAllowedError") { note("Sharing was not started."); } else { note("Sharing failed: " + (e && e.name ? e.name : e)); }
+    });
+  }
+  async function startSharing(stream) {
+    screenStream = stream;
+    var v = stream.getVideoTracks()[0];
+    if ("contentHint" in v) { v.contentHint = "detail"; }
+    v.addEventListener("ended", stopSharing);
+    state.sharing = true;
+    state.hasAudioTrack = stream.getAudioTracks().length > 0;
+    $("screenv").srcObject = stream;
+    var p = $("screenv").play(); if (p && p.catch) { p.catch(function () {}); }
+    lastSample = null;
+    $("badge-text").textContent = L.badgeText(null);
+    draw();
+    try {
+      newConnection();
+      await senders["screen"].replaceTrack(v);
+      var a = stream.getAudioTracks()[0];
+      if (a && state.aud) { await senders["screen-audio"].replaceTrack(a); }
+      if (state.mic) { await attachMic().catch(report("mic")); }
+      if (state.cam) { await attachCam().catch(report("cam")); }
+      await negotiate();
+    } catch (e) {
+      note("Could not connect to the host: " + (e && e.message ? e.message : e));
+    }
+    if (state.sharing) {
+      clearInterval(statsTimer);
+      statsTimer = setInterval(showStats, 1000);
+    }
+  }
+  function stopSharing() {
+    if (!state.sharing) { return; }
+    clearInterval(statsTimer); statsTimer = null;
+    stopStream(screenStream); screenStream = null;
+    stopStream(micStream); micStream = null;
+    stopStream(camStream); camStream = null;
+    $("screenv").srcObject = null; $("camv").srcObject = null;
+    if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; }
+    senders = {};
+    state.sharing = false;
+    state.hasAudioTrack = false;
+    // The switches keep their positions (sketch 1); the devices are asked for again at the next share.
+    draw();
+    $("share-dock").focus();
+  }
+
+  async function showStats() {
+    if (!pc) { return; }
+    var report;
+    try { report = await pc.getStats(); } catch (e) { return; }
+    var shot = null;
+    report.forEach(function (s) {
+      if (s.type === "outbound-rtp" && s.kind === "video" && String(s.mid) === "0") { shot = s; }
+    });
+    if (!shot) { return; }
+    var cur = { bytes: shot.bytesSent, ts: shot.timestamp };
+    var bps = L.bitrateBps(lastSample, cur);
+    lastSample = cur;
+    $("badge-text").textContent = L.badgeText({ width: shot.frameWidth, height: shot.frameHeight, fps: shot.framesPerSecond, bps: bps });
+  }
+
+  // ---- wiring ----
+  $("share-big").addEventListener("click", share);
+  $("share-dock").addEventListener("click", share);
+  $("stop").addEventListener("click", stopSharing);
+  $("t-mic").addEventListener("click", function () { onSwitch("mic"); });
+  $("t-cam").addEventListener("click", function () { onSwitch("cam"); });
+  $("t-aud").addEventListener("click", onAudioSwitch);
+  $("c-mic").addEventListener("click", function () { togglePop("mic"); });
+  $("c-cam").addEventListener("click", function () { togglePop("cam"); });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest(".tg")) { closePops(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var open = ["mic", "cam"].filter(function (w) { return !$("p-" + w).hidden; })[0];
+    if (!open) { return; }
+    var items = Array.prototype.slice.call($("p-" + open).querySelectorAll("button"));
+    var i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { closePops(); $("c-" + open).focus(); e.preventDefault(); }
+    else if (e.key === "ArrowDown") { items[(i + 1) % items.length].focus(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { items[(i - 1 + items.length) % items.length].focus(); e.preventDefault(); }
+  });
+  if (md && md.addEventListener) { md.addEventListener("devicechange", refreshDevices); }
+
+  draw();
+  refreshDevices();
+  pingHost();
+  hostTimer = setInterval(pingHost, 3000);
+})();
+</script>
+</body>
+</html>

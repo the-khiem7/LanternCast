@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,7 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-//go:embed web/test.html web/send.html web/scene.html web/motion.html
+//go:embed web/test.html web/send.html web/scene.html web/motion.html web/speaker.html web/speaker-logic.js
 var webFS embed.FS
 
 const maxReports = 50
@@ -223,6 +224,30 @@ func servePage(name string) http.HandlerFunc {
 	}
 }
 
+// speakerIDPattern is the rule for the id in /s/<id>; web/speaker-logic.js has the same rule.
+var speakerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// serveSpeaker serves the real speaker page at /s/<id>.
+func serveSpeaker(w http.ResponseWriter, r *http.Request) {
+	if !speakerIDPattern.MatchString(r.PathValue("id")) {
+		http.NotFound(w, r)
+		return
+	}
+	servePage("speaker.html")(w, r)
+}
+
+// serveSpeakerLogic serves the pure logic script of the speaker page.
+func serveSpeakerLogic(w http.ResponseWriter, r *http.Request) {
+	js, err := webFS.ReadFile("web/speaker-logic.js")
+	if err != nil {
+		http.Error(w, "script missing", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(js)
+}
+
 // signalRequest is the JSON body of POST /signal and POST /view. Labels maps the mid of each
 // transceiver of the speaker's offer to one of screen, screen-audio, mic, camera.
 type signalRequest struct {
@@ -268,6 +293,10 @@ func newMux(store *reportStore, h *hub) http.Handler {
 	mux.HandleFunc("GET /s/test", servePage("test.html"))
 	mux.HandleFunc("GET /s/send", servePage("send.html"))
 	mux.HandleFunc("GET /s/motion", servePage("motion.html"))
+	// The speaker link is /s/<id>. The literal /s/test, /s/send and /s/motion above win over this
+	// pattern. Which ids are accepted is decided in step 4 (New link); until then any valid id works.
+	mux.HandleFunc("GET /s/{id}", serveSpeaker)
+	mux.HandleFunc("GET /assets/speaker-logic.js", serveSpeakerLogic)
 	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {
