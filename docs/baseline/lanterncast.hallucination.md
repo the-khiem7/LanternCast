@@ -22,9 +22,11 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
+| LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
 | LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
@@ -168,6 +170,12 @@ code_ref: "unknown"
 - Not allowed by this decision: B2 (the company laptop as speaker over the LAN, with a UDP firewall rule on the host PC), the home server pre-check, and run C. Each needs its own yes.
 - Clarification given to the owner: the firewall rule in B2 would be on the host PC only; nothing is changed on the company laptop.
 - Why: OBS runs on the host PC, so the host to OBS leg is local and can be tested first without any firewall change [user].
+- Rejected: none.
+
+### LCS-D17: Who decides what, small questions go to the butler
+
+- Decision: Standing rule from the owner, 2026-12-18, relayed by the butler. The butler decides small, technical and reversible questions; the orchestrator sends such a question with a recommendation and the butler answers, and tells the owner afterwards. The owner decides only: anything public (push, release), deleting or rewriting data that cannot be recovered, money or accounts, real-machine writes that have a per-run rule (firewall, registry, credential store, Windows settings, clipboard, real network, owner profile or client configuration), a UI sketch or design pick, and a change of scope or product direction. For those the write-back (what, steps, backup, rollback, exit criteria) goes to the butler and the owner's yes is needed. When the pack already gives a direction for a small decision, the orchestrator decides it, records it in the pack and mentions it in one line in the next report. Messages to the butler are short: what moved, what was decided, what is needed.
+- Why: the owner is tired of babysitting the process [user].
 - Rejected: none.
 
 ## Open questions
