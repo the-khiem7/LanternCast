@@ -18,13 +18,20 @@ const (
 )
 
 // Config says where the host app listens. The zero value is replaced by the loopback defaults.
-// The addresses in Addr and OBSAddr must be loopback addresses. LANIP and MediaIP are the
-// spike's opt-in for a LAN run; the app does not set them before the real runs (step 7).
+// The addresses in Addr and OBSAddr must be loopback addresses. LAN (or the spike's LANIP and
+// MediaIP) is the explicit opt-in for a LAN run; with all three unset no socket is opened on a
+// non-loopback address.
 type Config struct {
 	// Addr is the HTTPS listen address of the speaker page; the host part must be loopback.
 	Addr string
 	// OBSAddr is the plain HTTP listen address of the OBS page; the host part must be loopback.
 	OBSAddr string
+	// LAN makes the speaker link and the signalling listen on the active private IPv4 address of
+	// the network watcher (read once at start), and the media (ICE UDP, 50000 to 50100) use that
+	// address. The OBS page stays on loopback. Off by default; no firewall rule is created.
+	LAN bool
+	// TimingLog, when set, gets one line per step of a speaker's arrival (timing.go).
+	TimingLog io.Writer
 	// LANIP is a private IPv4 address of this machine to listen on instead of loopback.
 	LANIP string
 	// MediaIP is a private IPv4 address of this machine that the media (ICE UDP, ports
@@ -50,6 +57,8 @@ type Server struct {
 	OBSAddr     net.Addr
 
 	hub    *hub
+	lanIP  net.IP // the address a LAN run listens on, or nil
+	desc   string // the startup line: which addresses and ports are open
 	links  *linkStore
 	stMu   sync.Mutex
 	live   bool
@@ -102,22 +111,15 @@ func Start(cfg Config) (*Server, error) {
 	if logOut == nil {
 		logOut = io.Discard
 	}
-	var assigned []net.IP
-	if cfg.LANIP != "" || cfg.MediaIP != "" {
-		var err error
-		if assigned, err = interfaceIPs(); err != nil {
-			return nil, fmt.Errorf("reading interface addresses: %w", err)
-		}
-	}
-	plan, err := planAddrs(cfg.Addr, cfg.OBSAddr, cfg.LANIP, cfg.MediaIP, assigned)
-	if err != nil {
-		return nil, err
-	}
-	lan, mediaIP := plan.lan, plan.media
 	src := cfg.Ifaces
 	if src == nil {
 		src = SystemIfaces
 	}
+	plan, err := planRun(cfg, src)
+	if err != nil {
+		return nil, err
+	}
+	lan, mediaIP := plan.lan, plan.media
 	certs := &certStore{}
 	info, _ := DetectNetwork(src) // a failed read leaves the certificate with loopback only
 	if _, err := certs.update(append(append([]net.IP{}, plan.certIPs...), info.Addrs...)); err != nil {
@@ -144,7 +146,8 @@ func Start(cfg Config) (*Server, error) {
 	}
 	s := &Server{SpeakerAddr: ln.Addr(), OBSAddr: sceneLn.Addr(), certs: certs, netNow: info, links: links, lns: []net.Listener{ln, sceneLn}, done: make(chan struct{})}
 	var logMu sync.Mutex
-	h, err := newHub(hubOptions{onStream: s.setLive, mdns: cfg.MDNS, loopbackOnly: true, mediaIP: mediaIP, mediaOnly: lan != nil && mediaIP != nil, logf: func(format string, args ...any) {
+	timing := newTimingLog(cfg.TimingLog)
+	h, err := newHub(hubOptions{timing: timing, onStream: s.setLive, mdns: cfg.MDNS, loopbackOnly: true, mediaIP: mediaIP, mediaOnly: lan != nil && mediaIP != nil, logf: func(format string, args ...any) {
 		logMu.Lock()
 		defer logMu.Unlock()
 		fmt.Fprintf(logOut, "%s "+format+"\n", append([]any{time.Now().Format("15:04:05.000")}, args...)...)
@@ -155,10 +158,13 @@ func Start(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	s.hub = h
+	s.lanIP = lan
+	s.desc = describeOpen(ln.Addr(), sceneLn.Addr(), h.opts)
+	timing.event(evStart, s.desc)
 	if lan != nil && mediaIP == nil {
 		h.opts.logf("warning: LANIP without MediaIP keeps the media on loopback, so a speaker on another machine cannot connect")
 	}
-	h.opts.logf("%s", describeOpen(ln.Addr(), sceneLn.Addr(), h.opts))
+	h.opts.logf("%s", s.desc)
 	s.wg.Add(4)
 	go func() {
 		defer s.wg.Done()
@@ -171,6 +177,9 @@ func Start(cfg Config) (*Server, error) {
 			s.netNow = n
 			s.netMu.Unlock()
 			s.bump()
+			if s.lanIP != nil && (n.Active == nil || !n.Active.Equal(s.lanIP)) {
+				h.opts.logf("warning: the network changed (active %v) but this run listens on %v; restart LanternCast to follow it", n.Active, s.lanIP)
+			}
 			if regenerated {
 				h.opts.logf("network changed: active %v, certificate regenerated for %d address(es)", n.Active, len(n.Addrs))
 			}
@@ -229,4 +238,52 @@ func (s *Server) Close(ctx context.Context) error {
 	s.errMu.Lock()
 	defer s.errMu.Unlock()
 	return s.runErr
+}
+
+// Describe returns the startup line: which addresses and ports the app opens.
+func (s *Server) Describe() string { return s.desc }
+
+// runPlan is what Start will open, decided without opening anything.
+type runPlan struct {
+	addrPlan
+	mediaPortMin, mediaPortMax int
+}
+
+// planRun checks the configuration and decides the addresses. With cfg.LAN it takes the active
+// private IPv4 address from src for the speaker listener and for the media; the OBS page stays on
+// loopback. It opens no socket, so the tests can run it with a fake address list.
+func planRun(cfg Config, src IfaceSource) (runPlan, error) {
+	if cfg.Addr == "" {
+		cfg.Addr = DefaultSpeakerAddr
+	}
+	if cfg.OBSAddr == "" {
+		cfg.OBSAddr = DefaultOBSAddr
+	}
+	list, err := src()
+	if err != nil {
+		return runPlan{}, fmt.Errorf("reading interface addresses: %w", err)
+	}
+	var assigned []net.IP
+	for _, i := range list {
+		assigned = append(assigned, i.IP)
+	}
+	lanIP, mediaIP := cfg.LANIP, cfg.MediaIP
+	if cfg.LAN {
+		if lanIP != "" || mediaIP != "" {
+			return runPlan{}, errors.New("LAN cannot be combined with LANIP or MediaIP")
+		}
+		info, err := DetectNetwork(func() ([]Iface, error) { return list, nil })
+		if err != nil {
+			return runPlan{}, err
+		}
+		if info.Active == nil {
+			return runPlan{}, errors.New("a LAN run was asked for, but no private IPv4 address of an active network was found")
+		}
+		lanIP, mediaIP = info.Active.String(), info.Active.String()
+	}
+	p, err := planAddrs(cfg.Addr, cfg.OBSAddr, lanIP, mediaIP, assigned)
+	if err != nil {
+		return runPlan{}, err
+	}
+	return runPlan{addrPlan: p, mediaPortMin: mediaPortMin, mediaPortMax: mediaPortMax}, nil
 }

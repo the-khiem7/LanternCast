@@ -309,9 +309,11 @@ func newMuxLinks(store *reportStore, h *hub, links *linkStore) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		h.event(evSpeakerPage)
 		serveSpeaker(w, r)
 	})
 	mux.HandleFunc("GET /assets/speaker-logic.js", serveScript("speaker-logic.js"))
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {
@@ -321,6 +323,7 @@ func newMuxLinks(store *reportStore, h *hub, links *linkStore) http.Handler {
 			http.Error(w, "this link is no longer valid", http.StatusForbidden)
 			return
 		}
+		h.event(evSignalling)
 		answer, err := h.AcceptSpeaker(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: req.SDP}, req.Labels)
 		writeAnswer(w, answer, err)
 	})

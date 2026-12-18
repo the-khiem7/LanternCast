@@ -52,18 +52,21 @@ type hubOptions struct {
 	// onStream is called with true when the connected speaker's first packet has been forwarded and
 	// with false when no speaker is streaming any more. It runs on its own goroutine.
 	onStream func(active bool)
+	// timing, when set, gets the timing lines of a speaker's arrival.
+	timing *timingLog
 }
 
 // speaker is the one connected speaker.
 type speaker struct {
 	pc *webrtc.PeerConnection
 
-	mu        sync.Mutex
-	remotes   map[string]*webrtc.TrackRemote // label -> remote track
-	awaiting  map[string]bool                // video label -> a keyframe is still awaited
-	streaming bool                           // a packet has been forwarded (guarded by hub.mu)
-	bytes     map[string]uint64
-	packets   map[string]uint64
+	mu              sync.Mutex
+	remotes         map[string]*webrtc.TrackRemote // label -> remote track
+	awaiting        map[string]bool                // video label -> a keyframe is still awaited
+	streaming       bool                           // a packet has been forwarded (guarded by hub.mu)
+	forwardedLogged bool                           // the first packet was written while an OBS page was bound (guarded by hub.mu)
+	bytes           map[string]uint64
+	packets         map[string]uint64
 }
 
 // hub holds the local tracks that every viewer receives and the current speaker.
@@ -377,6 +380,7 @@ func (h *hub) forward(sp *speaker, label string, remote *webrtc.TrackRemote) {
 		}
 		h.mu.Unlock()
 		if first {
+			h.event(evFirstRTPReceived, label)
 			h.notifyStream()
 		}
 		sp.mu.Lock()
@@ -391,6 +395,24 @@ func (h *hub) forward(sp *speaker, label string, remote *webrtc.TrackRemote) {
 		pkt.Header.Extensions = nil
 		// A write error means a viewer connection is closing; the other viewers still get the packet.
 		_ = slot.WriteRTP(pkt)
+		h.markForwarded(sp, label)
+	}
+}
+
+// markForwarded writes the timing line for the first packet written while an OBS page (a viewer)
+// is bound. It costs one lock per packet until that line is written.
+func (h *hub) markForwarded(sp *speaker, label string) {
+	if h.opts.timing == nil {
+		return
+	}
+	h.mu.Lock()
+	log := !sp.forwardedLogged && len(h.viewers) > 0
+	if log {
+		sp.forwardedLogged = true
+	}
+	h.mu.Unlock()
+	if log {
+		h.event(evFirstRTPForwarded, label)
 	}
 }
 

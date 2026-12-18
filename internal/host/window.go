@@ -65,7 +65,9 @@ func (s *Server) State() State {
 	_, port, _ := net.SplitHostPort(s.SpeakerAddr.String())
 	_, obsPort, _ := net.SplitHostPort(s.OBSAddr.String())
 	host := "127.0.0.1"
-	if n.Active != nil {
+	if s.lanIP != nil {
+		host = s.lanIP.String() // a LAN run listens on this address only, whatever the network does later
+	} else if n.Active != nil {
 		host = n.Active.String()
 	}
 	s.stMu.Lock()
