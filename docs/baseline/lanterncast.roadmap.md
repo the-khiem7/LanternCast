@@ -14,7 +14,7 @@ code_ref: "unknown"
 | Phase | Scope | Depends on | Status |
 |---|---|---|---|
 | Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | done, closed by the owner (LCS-D20); see "Phase 1 result" |
-| Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | planned |
+| Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | in progress, started by the owner (LCS-D21) |
 | Phase 3 | Host control panel | Phase 2, sketch approved | planned |
 | Phase 4 | Network helpers, OBS automation | Phase 2 | planned |
 | Phase 5 | Packaging, single exe | Phase 3, Phase 4 | planned |
@@ -59,8 +59,9 @@ The core feature LCS-D1 on the simplest setup: one host, one speaker, no interne
 - OBS page at `http://localhost`, 1920x1080, with audio.
 
 Acceptance:
-- With internet unplugged, a speaker who opens the link reaches OBS within 30 seconds of opening it, bypass included.
-- The stream survives the router losing upstream mid-session.
+- A speaker who opens the link on the same Wi-Fi or hotspot reaches OBS within 30 seconds of opening it, bypass included.
+- The stream stays up for a few minutes. Checked in the real run on the host PC; the company laptop only if the owner asks later.
+- The owner dropped the earlier lines (internet unplugged, router losing upstream mid-session): "Bỏ điều kiện này" (LCS-D21).
 
 ## Phase 3: Host control panel
 
@@ -88,8 +89,8 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Phase 1 is closed (LCS-D20). The Phase 2 write-back was sent to the butler on 2026-12-18 and is not yet answered. Phase 2 starts only when the owner confirms it and allows the one-time download of Wails v3 and its dependencies.
-- First Phase 2 step after the confirm: the app skeleton (Go + Wails v3), moving the spike's server and forwarding code into the app, build only.
+- Phase 1 is closed (LCS-D20). The owner started Phase 2 on 2026-12-18 and allowed the one-time download of Wails v3 and its dependencies (LCS-D21).
+- Now: Phase 2 step 1, the app skeleton (Go + Wails v3), moving the spike's server and forwarding code into the app, build only.
 
 ## Resume notes (how work is done here)
 

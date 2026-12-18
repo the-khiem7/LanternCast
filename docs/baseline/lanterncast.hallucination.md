@@ -3,7 +3,7 @@ baseline_schema: "3.1.0"
 pack: "lanterncast"
 document: "hallucination"
 status: "active"
-updated: "2026-12-17"
+updated: "2026-12-18"
 code_ref: "unknown"
 ---
 
@@ -13,33 +13,30 @@ code_ref: "unknown"
 
 | ID | About | Status | Related |
 |---|---|---|---|
-| LCS-D1 | Core feature scope | closed | - |
-| LCS-D2 | Self-signed certificate with a guide page | closed | LCS-D15, LCS-Q2 |
+| LCS-D1 | Core feature scope | closed | LCS-D9 |
+| LCS-D2 | Self-signed certificate with a guide page | closed | LCS-D8, LCS-D15, LCS-Q2 |
 | LCS-D3 | Media path through the host app | closed | - |
 | LCS-D4 | Tech stack | closed | - |
 | LCS-D5 | Name and logo | closed | - |
 | LCS-D6 | Sketch approval before UI code | closed | - |
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
-| LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
-| LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D20 | Phase 1 closed by the owner, the LAN and offline runs skipped | closed | LCS-D15, LCS-D18, LCS-D19 |
-| LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
-| LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
-| LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
-| LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
-| LCS-D15 |
-| LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
-| LCS-D20 | Phase 1 closed by the owner, the LAN and offline runs skipped | closed | LCS-D15, LCS-D18, LCS-D19 |
-| LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
-| LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
-| LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
-| LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
-| LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
-| LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
-| LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
 | LCS-D8 | Certificate bypass is explained by voice, no guide screen | closed | LCS-D2 |
 | LCS-D9 | Speaker page can turn on mic and camera by default | closed | LCS-D1 |
-| LCS-D10 | Mic and camera switches, screen audio, one ready-made OBS scene, device lists | closed | LCS-D9 |`n
+| LCS-D10 | Mic and camera switches, screen audio, one ready-made OBS scene, device lists | closed | LCS-D9 |
+| LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
+| LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D14, LCS-D15 |
+| LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
+| LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
+| LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
+| LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
+| LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
+| LCS-D20 | Phase 1 closed by the owner, the LAN and offline runs skipped | closed | LCS-D15, LCS-D18, LCS-D19 |
+| LCS-D21 | Phase 2 started, one-time download allowed, no-internet acceptance dropped | closed | LCS-D20, LCS-D17 |
+| LCS-Q2 | Fallback when bypass is blocked | open | LCS-D2 |
+| LCS-Q3 | `.local` mDNS candidates | open | LCS-D3 |
+
 ## Closed decisions
 
 ### LCS-D1: Core feature scope
@@ -225,6 +222,12 @@ code_ref: "unknown"
 - Why: the owner judged the evidence enough for this stage [user].
 - Rejected: running B2 and run C now - skipped by the owner [user].
 
+### LCS-D21: Phase 2 started, one-time download allowed, no-internet acceptance dropped
+
+- Decision: On 2026-12-18 the owner (via the butler, item 34) started Phase 2 and allowed one download of Wails v3 and its dependencies. Owner's words: "Cho bắt đầu và cho tải (đề xuất)". The download is allowed once: the Go module proxy and the Wails v3 tool, no other download. The owner dropped the Phase 2 acceptance conditions with the internet unplugged and the router losing upstream mid-session. Owner's words: "Bỏ điều kiện này". The Phase 2 acceptance in `lanterncast.roadmap.md` is now: a speaker who opens the link on the same Wi-Fi or hotspot reaches OBS within 30 seconds of opening it, bypass included, and the stream stays up for a few minutes, checked in the real run on the host PC; the company laptop is used only if the owner asks later. The real runs of step 7 still need a write-back and a yes each. No push without the owner's go.
+- Why: the owner chose this [user].
+- Rejected: keeping the unplugged-internet and lost-upstream acceptance lines - the owner dropped them [user].
+- Limit that follows: the product is no longer accepted against the offline case in Phase 2, although the offline case stays part of the Introduction's hard constraints (hard constraint 4); no test of it is planned.
 ## Open questions
 
 ### LCS-Q2: Fallback when bypass is blocked
