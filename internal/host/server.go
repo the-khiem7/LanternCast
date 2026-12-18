@@ -344,9 +344,18 @@ func serveScene(ln net.Listener, h *hub, statsOut io.Writer) error {
 
 // serve runs the HTTPS server on ln until it fails or is closed.
 func serve(ln net.Listener, cert tls.Certificate, store *reportStore, h *hub) error {
+	return serveCerts(ln, func() (*tls.Certificate, error) { return &cert, nil }, store, h)
+}
+
+// serveCerts is serve with a certificate chosen per connection, so a regenerated certificate
+// reaches the next new connection without restarting the listener.
+func serveCerts(ln net.Listener, getCert func() (*tls.Certificate, error), store *reportStore, h *hub) error {
 	srv := &http.Server{
-		Handler:           newMux(store, h),
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+		Handler: newMux(store, h),
+		TLSConfig: &tls.Config{
+			GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return getCert() },
+			MinVersion:     tls.VersionTLS12,
+		},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	err := srv.ServeTLS(ln, "", "")

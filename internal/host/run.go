@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +34,13 @@ type Config struct {
 	MDNS bool
 	// Log receives one line per event; nil discards the lines.
 	Log io.Writer
+	// Ifaces reads the machine's addresses; nil reads the real interfaces. Tests inject a fake.
+	Ifaces IfaceSource
+	// PollInterval is how often the network is read; zero means DefaultPollInterval.
+	PollInterval time.Duration
+	// OnNetwork is called with the first network state and again whenever the address set
+	// changes. The certificate is already regenerated when it is called. It runs on one goroutine.
+	OnNetwork func(NetworkInfo)
 }
 
 // Server is a running host app: the HTTPS speaker server, the OBS page server and the forwarding hub.
@@ -42,6 +50,9 @@ type Server struct {
 	OBSAddr     net.Addr
 
 	hub    *hub
+	certs  *certStore
+	netMu  sync.Mutex
+	netNow NetworkInfo
 	lns    []net.Listener
 	done   chan struct{}
 	wg     sync.WaitGroup
@@ -99,8 +110,13 @@ func Start(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	lan, mediaIP := plan.lan, plan.media
-	cert, _, err := generateCert(plan.certIPs)
-	if err != nil {
+	src := cfg.Ifaces
+	if src == nil {
+		src = SystemIfaces
+	}
+	certs := &certStore{}
+	info, _ := DetectNetwork(src) // a failed read leaves the certificate with loopback only
+	if _, err := certs.update(append(append([]net.IP{}, plan.certIPs...), info.Addrs...)); err != nil {
 		return nil, fmt.Errorf("certificate: %w", err)
 	}
 	network := "tcp"
@@ -127,16 +143,47 @@ func Start(cfg Config) (*Server, error) {
 		sceneLn.Close()
 		return nil, err
 	}
-	s := &Server{SpeakerAddr: ln.Addr(), OBSAddr: sceneLn.Addr(), hub: h, lns: []net.Listener{ln, sceneLn}, done: make(chan struct{})}
+	s := &Server{SpeakerAddr: ln.Addr(), OBSAddr: sceneLn.Addr(), hub: h, certs: certs, netNow: info, lns: []net.Listener{ln, sceneLn}, done: make(chan struct{})}
 	if lan != nil && mediaIP == nil {
 		h.opts.logf("warning: LANIP without MediaIP keeps the media on loopback, so a speaker on another machine cannot connect")
 	}
 	h.opts.logf("%s", describeOpen(ln.Addr(), sceneLn.Addr(), h.opts))
-	s.wg.Add(3)
+	s.wg.Add(4)
+	go func() {
+		defer s.wg.Done()
+		WatchNetwork(src, cfg.PollInterval, func(n NetworkInfo) {
+			regenerated, err := certs.update(append(append([]net.IP{}, plan.certIPs...), n.Addrs...))
+			if err != nil {
+				h.opts.logf("certificate: %v", err)
+			}
+			s.netMu.Lock()
+			s.netNow = n
+			s.netMu.Unlock()
+			if regenerated {
+				h.opts.logf("network changed: active %v, certificate regenerated for %d address(es)", n.Active, len(n.Addrs))
+			}
+			if cfg.OnNetwork != nil {
+				cfg.OnNetwork(n)
+			}
+		}, s.done)
+	}()
 	go func() { defer s.wg.Done(); logForwarding(h, 5*time.Second, s.done) }()
 	go func() { defer s.wg.Done(); s.fail(serveScene(sceneLn, h, logOut)) }()
-	go func() { defer s.wg.Done(); s.fail(serve(ln, cert, newReportStore(logOut), h)) }()
+	go func() { defer s.wg.Done(); s.fail(serveCerts(ln, certs.get, newReportStore(logOut), h)) }()
 	return s, nil
+}
+
+// Network returns the last network state read.
+func (s *Server) Network() NetworkInfo {
+	s.netMu.Lock()
+	defer s.netMu.Unlock()
+	return s.netNow
+}
+
+// Certificate returns the certificate the speaker server presents to a new connection.
+func (s *Server) Certificate() *tls.Certificate {
+	c, _ := s.certs.get()
+	return c
 }
 
 func (s *Server) fail(err error) {
