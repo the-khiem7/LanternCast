@@ -64,7 +64,8 @@ type speaker struct {
 	remotes         map[string]*webrtc.TrackRemote // label -> remote track
 	awaiting        map[string]bool                // video label -> a keyframe is still awaited
 	streaming       bool                           // a packet has been forwarded (guarded by hub.mu)
-	forwardedLogged bool                           // the first packet was written while an OBS page was bound (guarded by hub.mu)
+	receivedLogged  map[string]bool                // labels whose first received packet is in the timing log (guarded by hub.mu)
+	forwardedLogged map[string]bool                // labels whose first packet written while an OBS page was bound is in the timing log (guarded by hub.mu)
 	bytes           map[string]uint64
 	packets         map[string]uint64
 }
@@ -81,6 +82,16 @@ type hub struct {
 	pliSent    int
 	viewerSeq  int
 	lastActive bool
+	epoch      int // counts the speakers that started streaming; the OBS page reconnects when it changes
+}
+
+// Presence reports whether a speaker is streaming and which speaker session it is. The epoch grows
+// each time a speaker starts streaming, so the OBS page can tell a new speaker from the old one even
+// when the leave and the join fall between two of its polls.
+func (h *hub) Presence() (bool, int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.spk != nil && h.spk.streaming, h.epoch
 }
 
 // Streaming reports whether the connected speaker has sent a packet.
@@ -282,7 +293,7 @@ func (h *hub) AcceptSpeaker(offer webrtc.SessionDescription, labels map[string]s
 	if err != nil {
 		return nil, err
 	}
-	sp := &speaker{pc: pc, remotes: map[string]*webrtc.TrackRemote{}, awaiting: map[string]bool{}, bytes: map[string]uint64{}, packets: map[string]uint64{}}
+	sp := &speaker{pc: pc, receivedLogged: map[string]bool{}, forwardedLogged: map[string]bool{}, remotes: map[string]*webrtc.TrackRemote{}, awaiting: map[string]bool{}, bytes: map[string]uint64{}, packets: map[string]uint64{}}
 	pc.OnTrack(func(remote *webrtc.TrackRemote, recv *webrtc.RTPReceiver) {
 		label, ok := labelFor(pc, recv, labels)
 		if !ok {
@@ -373,14 +384,20 @@ func (h *hub) forward(sp *speaker, label string, remote *webrtc.TrackRemote) {
 		if err != nil {
 			return
 		}
-		first := false
+		first, firstOfLabel := false, false
 		h.mu.Lock()
 		if !sp.streaming {
 			sp.streaming, first = true, true
+			h.epoch++
+		}
+		if !sp.receivedLogged[label] {
+			sp.receivedLogged[label], firstOfLabel = true, true
 		}
 		h.mu.Unlock()
-		if first {
+		if firstOfLabel {
 			h.event(evFirstRTPReceived, label)
+		}
+		if first {
 			h.notifyStream()
 		}
 		sp.mu.Lock()
@@ -406,9 +423,9 @@ func (h *hub) markForwarded(sp *speaker, label string) {
 		return
 	}
 	h.mu.Lock()
-	log := !sp.forwardedLogged && len(h.viewers) > 0
+	log := !sp.forwardedLogged[label] && len(h.viewers) > 0
 	if log {
-		sp.forwardedLogged = true
+		sp.forwardedLogged[label] = true
 	}
 	h.mu.Unlock()
 	if log {

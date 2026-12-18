@@ -376,7 +376,8 @@ func newSceneMux(h *hub, statsOut io.Writer) http.Handler {
 	// /presence tells the page whether a speaker is streaming, so it can empty the scene when the
 	// speaker leaves (the received tracks stay open and would show the last frame).
 	mux.HandleFunc("GET /presence", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]bool{"live": h.Streaming()})
+		live, epoch := h.Presence()
+		writeJSON(w, map[string]any{"live": live, "epoch": epoch})
 	})
 	mux.HandleFunc("POST /view", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)

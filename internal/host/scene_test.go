@@ -15,7 +15,7 @@ func TestSceneLogicInNode(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	if out, err := exec.Command(node, "--test", "scene_logic.test.js").CombinedOutput(); err != nil {
+	if out, err := exec.Command(node, "--test", "scene_logic.test.js", "scene_page.test.js").CombinedOutput(); err != nil {
 		t.Fatalf("node tests failed:\n%s", out)
 	}
 }
@@ -54,6 +54,9 @@ func TestScenePageRules(t *testing.T) {
 	if !strings.Contains(page, "#screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;") {
 		t.Error("the screen box is not the full frame")
 	}
+	if strings.Contains(page, "mid ===") || strings.Contains(page, "String(s.mid)") {
+		t.Error("the page decides something from the mid of the stats")
+	}
 	if strings.Contains(page, "<audio") || strings.Contains(page, "controls") {
 		t.Error("an audio element or controls are written into the page")
 	}
@@ -63,7 +66,7 @@ func TestScenePageRules(t *testing.T) {
 	}
 	// an empty scene: the page can connect and the host says nobody is live
 	code, body, _ := get("/presence")
-	if code != 200 || strings.ReplaceAll(body, " ", "") != `{"live":false}` {
+	if code != 200 || strings.ReplaceAll(body, " ", "") != `{"epoch":0,"live":false}` {
 		t.Errorf("/presence with nobody = %d %q", code, body)
 	}
 }
@@ -106,5 +109,28 @@ func TestStageAndOBSSourceAreTheSamePage(t *testing.T) {
 	page := readFrontend(t, "index.html")
 	if strings.Count(page, "<iframe") != 1 || !strings.Contains(page, `$("scene").src = state.obsPreview`) {
 		t.Error("the stage is not one frame loading the OBS preview address")
+	}
+}
+
+// The epoch of /presence grows with every speaker that starts streaming, so the OBS page can tell a
+// new speaker from the old one even when it missed the gap between them.
+func TestPresenceEpochGrowsWithEachSpeaker(t *testing.T) {
+	h, _ := newHub(hubOptions{loopbackOnly: true})
+	defer h.Close()
+	if live, epoch := h.Presence(); live || epoch != 0 {
+		t.Fatalf("empty hub: live %v epoch %d", live, epoch)
+	}
+	for round := 1; round <= 3; round++ {
+		sp := newTestSpeaker(t)
+		connectSpeaker(t, h, sp)
+		stop := make(chan struct{})
+		go sp.send(stop, func() bool { return true })
+		waitFor(t, "live", 3*time.Second, func() bool { live, _ := h.Presence(); return live })
+		if _, epoch := h.Presence(); epoch != round {
+			t.Errorf("round %d: epoch %d", round, epoch)
+		}
+		close(stop)
+		sp.pc.Close()
+		waitFor(t, "gone", 40*time.Second, func() bool { live, _ := h.Presence(); return !live })
 	}
 }
