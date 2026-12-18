@@ -228,6 +228,14 @@ code_ref: "unknown"
 - Why: the owner chose this [user].
 - Rejected: keeping the unplugged-internet and lost-upstream acceptance lines - the owner dropped them [user].
 - Limit that follows: the product is no longer accepted against the offline case in Phase 2, although the offline case stays part of the Introduction's hard constraints (hard constraint 4); no test of it is planned.
+
+### LCS-D22: Phase 2 step 7 closed on the R1/R2 run and the loopback fixes, re-run declined
+
+- Decision: On 2026-12-18 the owner (via the butler) declined any further real run and agreed to close Phase 2 step 7. The owner's exact words are not available to this entry; this is a paraphrase. The closing evidence is the real R1/R2 run on the host PC (3 x R1, 1 x R2, real OBS 30.1.2, speaker page in a throwaway Chrome profile over the PC's LAN address) plus the loopback fixes made after it (camera read from its own receiver, a new OBS connection per speaker session with `epoch` in `/presence`, one timing line per track).
+- What the real run showed: the link opened after Advanced and Proceed 3 of 3; screen and audio reached OBS in runs 1 and 2; the camera never appeared in OBS in any run; run 3 and the 5 minute R2 session showed a black picture in OBS until the browser source was refreshed, while audio stayed up and the session did not disconnect; from the Share click to the first media forwarded took under 1 s each time; the screen was sent at 1920 x 1080, 32 to 33 fps, 0.5 to 2 Mbps; OBS rendered 60 fps. The temporary firewall rule, the temporary OBS scene collection and the browser profile were removed and the OBS profile was restored with 0 differences. No screenshot from the run is kept in the repository.
+- Known limits, UNPROVEN on real OBS: (1) the camera in OBS 30.1.2 after the fix; (2) recovery from the black picture after a reconnect; (3) the 30 second line timed by a person (measured only: the app's part is under 1 s; the whole-run times 202, 41.3 and 103.8 s were automation latency, not a person's time); (4) 60 fps at 10 Mbps on a moving screen (10 Mbps is only the cap; the static screen sent 32 to 33 fps at 0.5 to 2 Mbps); (5) the company laptop was never run as a speaker.
+- Why: the owner judged the evidence enough for this stage and declined the re-run [user].
+- Rejected: a re-run in real OBS 30.1.2 to check the fixes - declined by the owner [user].
 ## Open questions
 
 ### LCS-Q2: Fallback when bypass is blocked
