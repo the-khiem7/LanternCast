@@ -681,6 +681,7 @@ func TestAutoModePage(t *testing.T) {
 			t.Errorf("auto mode lacks %q", s)
 		}
 	}
+	send = strings.ReplaceAll(send, "\r\n", "\n") // a checkout with autocrlf has CRLF in the embedded page
 	// The screen attempt is inside its own try block after the camera and microphone are connected.
 	i, j, k := strings.Index(send, "await negotiate();\n  if (statsTimer)"), strings.Index(send, "if (!withScreen) { return; }"), strings.Index(send, "getDisplayMedia({\n      video: { displaySurface")
 	if i < 0 || j < i || k < j {
