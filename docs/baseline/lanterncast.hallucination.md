@@ -22,12 +22,14 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D20 | Phase 1 closed by the owner, the LAN and offline runs skipped | closed | LCS-D15, LCS-D18, LCS-D19 |
+| LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
 | LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
 | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D20 | Phase 1 closed by the owner, the LAN and offline runs skipped | closed | LCS-D15, LCS-D18, LCS-D19 |
 | LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
 | LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
 | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
@@ -215,6 +217,13 @@ code_ref: "unknown"
 - Still not measured: the delay over a real network (run B2), OBS's own output delay, the camera at 1280 x 720 (this camera gave 640 x 480), a speaker laptop's CPU.
 - Why: these numbers are the Phase 1 acceptance lines for one machine [agent].
 - Rejected: none.
+
+### LCS-D20: Phase 1 closed by the owner, the LAN and offline runs skipped
+
+- Decision: The owner closed Phase 1 on 2026-12-18 and skipped the remaining runs: the company laptop as speaker over the LAN (B2) and the measurements without internet (run C). Owner's words: "Bỏ qua bước này, đủ cho giai đoạn này". The result is written in `lanterncast.roadmap.md`, "Phase 1 result".
+- Limits that follow: the delay is measured only on one PC, there is no delay over a real network, no speaker laptop CPU, and no measurement without internet. The Phase 1 acceptance line "OBS shows 1920x1080 at 60 fps near 10 Mbps; glass-to-glass latency, host CPU and speaker CPU are measured and recorded here" is met only for one PC (52 to 57 fps, about 10 Mbps, delay and host CPU on one PC, no speaker CPU). Phase 2's acceptance lines (no internet, a router losing upstream) will be the first real test of the offline case.
+- Why: the owner judged the evidence enough for this stage [user].
+- Rejected: running B2 and run C now - skipped by the owner [user].
 
 ## Open questions
 

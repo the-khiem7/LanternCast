@@ -3,7 +3,7 @@ baseline_schema: "3.1.0"
 pack: "lanterncast"
 document: "roadmap"
 status: "active"
-updated: "2026-12-17"
+updated: "2026-12-18"
 code_ref: "unknown"
 ---
 
@@ -13,7 +13,7 @@ code_ref: "unknown"
 
 | Phase | Scope | Depends on | Status |
 |---|---|---|---|
-| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | in progress: capture after bypass done (LCS-D15); forwarding code built and tested, forwarding to the real OBS works on the host PC at about 10 Mbps, 1920 x 1080 at 52 to 57 fps, with the camera and sound (LCS-D18, LCS-D19); the home server pre-check was tried and is inconclusive, the server being too weak for the browser image; no retry (LCS-D14); still open: delay and CPU with a real company laptop over the LAN (B2), run C (router without upstream, hotspot); B2, pre-check and run C wait for the owner's yes |
+| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | done, closed by the owner (LCS-D20); see "Phase 1 result" |
 | Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | planned |
 | Phase 3 | Host control panel | Phase 2, sketch approved | planned |
 | Phase 4 | Network helpers, OBS automation | Phase 2 | planned |
@@ -35,6 +35,20 @@ Verification gate: a real speaker laptop and a real OBS, not a build or a loopba
 
 Order of the real-machine runs: run A (capture on the speaker laptop, LAN), then a light pre-check of the forwarding path with the owner's home server as a second sender (LCS-D14, its own yes and write-back first), then run B (forwarding with pion and OBS), proposed in two parts: B1 with the speaker page in a browser on the host PC itself and the real OBS on that PC (no firewall rule, a one-time module download and a temporary OBS scene collection), then B2 with the company laptop as the speaker over the LAN (adds the UDP firewall rule); then run C (measurements on a router without upstream and on the hotspot).
 
+### Phase 1 result (closed 2026-12-18, LCS-D20)
+
+Proven:
+- Capture after the certificate bypass: on a company laptop on the LAN, Chrome 158 and Edge 159 allowed screen (1920 x 1080 at 60 fps), screen with system audio, microphone and camera after Advanced and Proceed (LCS-D15).
+- Forwarding through the host app with pion, packets unchanged, to one OBS Browser Source on the host PC: 1920 x 1080 at 52 to 57 fps and 9.4 to 10.9 Mbps, sound in the OBS mixer, the camera small in the bottom right corner, almost no packet loss (LCS-D18, LCS-D19).
+- Delay on one PC (capture, encode, forward, decode, render in the OBS page): median about 165 to 200 ms, maximum about 240 ms (LCS-D19).
+- Low CPU on the host at 10 Mbps: host app under 0.3 percent, OBS and its page under 4 percent of a 16-thread machine (LCS-D19).
+- Two product rules learned: cap the camera (1.5 Mbps) and the microphone so the screen keeps its bitrate; avoid virtual cameras that give a black picture (LCS-D19). Media between a browser and the host app needs the host app on the PC's LAN address, not loopback (LCS-Q3 notes).
+
+Not proven (skipped by the owner, LCS-D20):
+- The delay over a real network and the CPU of a speaker laptop (run B2).
+- Anything without internet: a router without upstream, the host laptop's hotspot (run C).
+- The case of a company policy that removes Proceed (LCS-Q2), the `.local` names over the LAN (LCS-Q3).
+- The home server pre-check is inconclusive (LCS-D14).
 ## Phase 2: Core
 
 The core feature LCS-D1 on the simplest setup: one host, one speaker, no internet.
@@ -74,5 +88,4 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Phase 1: step 1 (local Go scaffold) is done. Step 2, local part (HTTPS server and capture test page, tested on 127.0.0.1 only) is done; it does not answer the question about capture after the bypass on a speaker's laptop. Step 2 on the LAN is done: capture works after the bypass on the tested company laptop (LCS-D15). Steps 3 and 4 touch the real machine and network (port, firewall, hotspot, real laptop and OBS) and each run needs the owner's yes, with backup and rollback.
-- Phase 2 starts only after Phase 1 and a confirmed write-back of the phase.
+- Phase 1 is closed (LCS-D20). The orchestrator sends the Phase 2 write-back to the butler; Phase 2 starts only after the owner confirms it.
