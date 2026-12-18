@@ -88,4 +88,13 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 
 ## Next action
 
-- Phase 1 is closed (LCS-D20). The orchestrator sends the Phase 2 write-back to the butler; Phase 2 starts only after the owner confirms it.
+- Phase 1 is closed (LCS-D20). The Phase 2 write-back was sent to the butler on 2026-12-18 and is not yet answered. Phase 2 starts only when the owner confirms it and allows the one-time download of Wails v3 and its dependencies.
+- First Phase 2 step after the confirm: the app skeleton (Go + Wails v3), moving the spike's server and forwarding code into the app, build only.
+
+## Resume notes (how work is done here)
+
+- Decision rules: LCS-D7 (no drift; workers read the pack and the private brief themselves; acceptance lines copied verbatim), LCS-D17 (small reversible questions to the butler with a recommendation, big ones to the owner through the butler with a write-back). Real-machine writes (firewall, Windows settings, clipboard, real network, owner profile or OBS profile) need a per-run yes with backup and rollback.
+- Phase 2 write-back as sent: goal and acceptance from "Phase 2: Core" above; approved designs in `docs/sketches/README.md`; steps: (1) app skeleton, (2) network and certificate with regeneration on address change, (3) real speaker page, (4) host window setup view plus the live stage and badge and the link button, (5) OBS page, (6) tests and screenshot comparison with the sketches, (7) real runs at the end, each with its own yes: host PC with OBS, company laptop over the LAN, the acceptance runs without internet and with the hotspot. During development: loopback listeners only, no firewall rule; the app does not add its own firewall rule before Phase 4. Ports: 8443 for the speaker link, 8090 for the OBS page.
+- Spike lessons to carry into Phase 2: media must use the PC's own LAN address (a browser never offers loopback); cap camera (1.5 Mbps) and microphone so the screen keeps 10 Mbps; avoid virtual cameras; send a keyframe request when a viewer joins; multicast DNS on would open a socket on all addresses, so it stays off unless decided otherwise.
+- Test practice that worked: build with `scripts/build.ps1` (scripts are blocked on this machine, so it runs with a one-process execution policy bypass); temporary firewall rules created by an elevated script with a name prefix `LanternCast spike`, the policy exported first, deleted by name and checked to 0 left with the same total; OBS profile folder backed up and restored to 0 differences; Chrome in a throwaway profile; desktop automation needs extra browser flags to reach page content; no screenshot of the owner's camera or desktop is kept or quoted.
+- Commits use the commit-composer convention; nothing is pushed; there is no remote.
