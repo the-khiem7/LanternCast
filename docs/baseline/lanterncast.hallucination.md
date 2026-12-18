@@ -22,10 +22,12 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
+| LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
 | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 | Capture after the certificate bypass works on the tested company laptop | closed | LCS-D2, LCS-Q2 |
@@ -177,6 +179,22 @@ code_ref: "unknown"
 
 - Decision: Standing rule from the owner, 2026-12-18, relayed by the butler. The butler decides small, technical and reversible questions; the orchestrator sends such a question with a recommendation and the butler answers, and tells the owner afterwards. The owner decides only: anything public (push, release), deleting or rewriting data that cannot be recovered, money or accounts, real-machine writes that have a per-run rule (firewall, registry, credential store, Windows settings, clipboard, real network, owner profile or client configuration), a UI sketch or design pick, and a change of scope or product direction. For those the write-back (what, steps, backup, rollback, exit criteria) goes to the butler and the owner's yes is needed. When the pack already gives a direction for a small decision, the orchestrator decides it, records it in the pack and mentions it in one line in the next report. Messages to the butler are short: what moved, what was decided, what is needed.
 - Why: the owner is tired of babysitting the process [user].
+- Rejected: none.
+
+### LCS-D18: Forwarding with pion to the real OBS works on the host PC
+
+- Decision: This is a test result, recorded as a closed entry. Run B1 on 2026-12-18, on the host PC only (speaker page in Chrome on the same PC, real screen with system audio, microphone and camera; host app with pion; OBS 30.1.2 with one Browser Source, 1920 x 1080, "Control audio via OBS"; one temporary firewall rule UDP 50000-50100, deleted afterwards, 0 rules left; OBS profile restored with 0 differences).
+- Results, in plain words:
+  - The shared screen filled the whole frame in OBS, and a small camera box sat in the bottom right corner. The camera box showed no live picture (dark with one symbol); the camera stream was 1280 x 720 at about 31 fps but only about 0.09 Mbps, so the frames were probably dark or still. Cause not yet found.
+  - OBS's Audio Mixer showed the Browser Source with its level moving while a test tone played: sound reaches OBS and OBS controls it.
+  - Received at the OBS page: screen 1920 x 1080 at 58 fps; camera 1280 x 720 at 31 fps; 0 packets lost on every track; connection round trip about 0 ms.
+  - The packets are forwarded unchanged (payload bytes proven in tests); a picture-loss request and a keyframe happened when the viewer joined.
+  - Bitrate: the screen was mostly still, so only 0.14 to 0.92 Mbps was forwarded; the browser's own estimate stayed at 5.3 Mbps. 10 Mbps was not shown and needs a moving screen. Delay from glass to glass was not measured.
+  - CPU, percent of the whole 16-thread machine over 90 seconds: host app 0.0 to 0.2, Chrome 1.4 to 9.0 (mostly about 2), OBS 0.0 to 0.9 plus its browser page 0.7 to 3.7. OBS ran at 60 fps with 0.5 to 0.7 percent.
+- Candidate data (LCS-Q3): Chrome's speaker offer had host candidates on real addresses and no `.local` names (camera and microphone permission was given), and connected host to host on the Wi-Fi address. The OBS page offered only `.local` names and connected through a local host and a peer-reflexive candidate with multicast DNS off in the host app.
+- Limits: one machine, speaker and host on the same PC, a mostly still screen, no company laptop over the LAN yet, no delay figure, no 10 Mbps figure.
+- Open from this run: the camera showed no live picture in OBS; the 5.3 Mbps estimate and a 10 Mbps test with a moving screen; the delay measurement.
+- Why: the forwarding path was the largest technical risk (LCS-D3, LCS-D4) [agent].
 - Rejected: none.
 
 ## Open questions

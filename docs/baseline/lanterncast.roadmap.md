@@ -13,7 +13,7 @@ code_ref: "unknown"
 
 | Phase | Scope | Depends on | Status |
 |---|---|---|---|
-| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | in progress: capture after bypass done (LCS-D15); forwarding code built and tested, the real run with OBS (B1) reached the browser steps and stopped because media between a browser and the host app on one PC needs the host app to use the PC's own LAN address (see LCS-Q3), which needs the owner's choice about a firewall allow rule; B2, pre-check and run C wait for the owner's yes |
+| Phase 1 | Spike: capture after bypass, forward 1080p60 to OBS | - | in progress: capture after bypass done (LCS-D15); forwarding code built and tested, forwarding to the real OBS works on the host PC (B1, LCS-D18); still open: camera picture, 10 Mbps with a moving screen, delay; B2, pre-check and run C wait for the owner's yes |
 | Phase 2 | Core: server, speaker page, forwarding, OBS source | Phase 1 | planned |
 | Phase 3 | Host control panel | Phase 2, sketch approved | planned |
 | Phase 4 | Network helpers, OBS automation | Phase 2 | planned |
