@@ -90,7 +90,8 @@ Before a phase is built, the orchestrator writes its understanding of the phase 
 ## Next action
 
 - Phase 1 is closed (LCS-D20). The owner started Phase 2 on 2026-12-18 and allowed the one-time download of Wails v3 and its dependencies (LCS-D21).
-- Now: Phase 2 step 3, the real speaker page from the approved sketches (loopback only, no firewall rule).
+- Now: Phase 2 step 4, the host window: setup view, live stage with badge, and the link button (sketch parts 3 and 4, parts 1, 2 and 7 of the live view; loopback only, no firewall rule).
+- Step 3 done 2026-12-18 (commit b60036b): real speaker page at `/s/<id>`, both states rendered in headless Chrome with mocked media next to the approved pictures, every criterion met within the mock limits; real picker, real 10 Mbps and real devices wait for step 7. One deviation from the sketch: a small chevron button per device list so the list is reachable by keyboard; reported to the butler.
 - Step 2 done 2026-12-18 (commit 9e1442a): LAN address set detection (2 s poll, change event under the 5 s limit), certificate regenerated only when the set changes; active address is the first private IPv4 of an up interface, untested on a multi-adapter PC until step 7.
 - Step 1 done 2026-12-18 (commits 3e0d9d1, aeaf9f7, e7c9935): spike code moved into `internal/host`, Wails v3 beta.8 skeleton builds, tests pass, layout in `lanterncast.sourcecode.md`.
 
