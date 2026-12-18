@@ -4,7 +4,7 @@ $root = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Push-Location $root
 try {
-    go build -trimpath -o (Join-Path $OutDir "spike.exe") ./spike
+    go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o (Join-Path $OutDir "lanterncast.exe") .
     if ($LASTEXITCODE -ne 0) { throw "go build failed" }
 } finally { Pop-Location }
-Write-Output (Join-Path $OutDir "spike.exe")
+Write-Output (Join-Path $OutDir "lanterncast.exe")

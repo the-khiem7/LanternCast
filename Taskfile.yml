@@ -1,0 +1,21 @@
+version: '3'
+
+# Build tasks for the LanternCast desktop app (Windows). The frontend is plain files in
+# frontend/dist, so there is no node step. Icons, installer and signing come with Phase 5.
+
+vars:
+  APP_NAME: "lanterncast"
+  BIN_DIR: "bin"
+
+tasks:
+  build:
+    summary: Builds the application
+    cmds:
+      - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "{{.BIN_DIR}}/{{.APP_NAME}}.exe" .
+    env:
+      CGO_ENABLED: "0"
+
+  run:
+    summary: Runs the application
+    cmds:
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
