@@ -22,11 +22,13 @@ code_ref: "unknown"
 | LCS-D7 | Information must not drift between people | closed | LCS-D6 |
 | LCS-D11 | Speaker page visual direction chosen | closed | LCS-D6 |
 | LCS-D12 | Sketches approved, scene layout and audio text | closed | LCS-D6, LCS-D10, LCS-D11 |
-| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
+| LCS-D13 | Phase 1 run A, local part allowed, LAN part not yet | closed | LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
+| LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
 | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
 | LCS-D15 |
 | LCS-D14 | Light pre-check on the owner's home server before run B | closed | LCS-D13, LCS-Q3 |
+| LCS-D19 | Run B1b results: 10 Mbps reached, camera fixed, delay on one PC | closed | LCS-D18 |
 | LCS-D18 | Forwarding with pion to the real OBS works on the host PC | closed | LCS-D3, LCS-D10, LCS-D16 |
 | LCS-D17 | Who decides what: small questions go to the butler | closed | LCS-D7 |
 | LCS-D16 | Phase 1 run B1 allowed: forwarding on the host PC with real OBS | closed | LCS-D3, LCS-D10, LCS-D14 |
@@ -196,6 +198,20 @@ code_ref: "unknown"
 - Limits: one machine, speaker and host on the same PC, a mostly still screen, no company laptop over the LAN yet, no delay figure, no 10 Mbps figure.
 - Open from this run: the camera showed no live picture in OBS; the 5.3 Mbps estimate and a 10 Mbps test with a moving screen; the delay measurement.
 - Why: the forwarding path was the largest technical risk (LCS-D3, LCS-D4) [agent].
+- Rejected: none.
+
+### LCS-D19: Run B1b results, 10 Mbps reached, camera fixed, delay on one PC
+
+- Decision: This is a test result, recorded as a closed entry. Run B1b on 2026-12-18 on the host PC only, with the same temporary firewall rule as in LCS-D18, deleted afterwards (0 rules left, the rule count equal to before), the OBS profile restored with 0 differences, all temporary files deleted. Elevation worked with no prompt on this PC.
+- Camera: the picture was dark because the browser's default camera was a virtual camera that delivers a black picture (brightness 1 of 255 at the speaker, 2 at OBS). With the real colour camera the brightness was 59 to 130 (it changed with the lighting), the same at the speaker and at OBS, and the camera box showed in OBS. The test page now avoids virtual cameras, shows the camera in use and its brightness, and shows the OBS camera box only after its first frame. The camera is capped at 1.5 Mbps. Not covered: a browser that starts with a remembered virtual camera.
+- Bitrate: at first the screen was limited by bandwidth (2 to 3 fps at about 2 Mbps), because the camera was also allowed 10 Mbps and took 3.5 Mbps of a 7.4 Mbps estimate. After the camera cap the screen sent 9.6 to 10.3 Mbps at 55 to 58 fps, 1920 x 1080; the estimate rose to 21 to 25 Mbps; OBS received 1920 x 1080 at 52 to 57 fps and 9.4 to 10.9 Mbps. Lesson for the product: the camera and microphone budgets must be capped so the screen keeps its bitrate.
+- Packets lost: 11 screen packets and 1 audio packet once, then 0 on every track.
+- Delay, measured on one machine with a time strip in the shared screen read from the OBS page (capture, encode, forward, decode and render in the page; one shared clock): at 10 Mbps minimum 134 to 174 ms, median 165 to 202 ms, 95th percentile 187 to 223 ms, maximum 202 to 240 ms. At the starved 2 to 3 fps the median was 240 to 280 ms. This is NOT the delay over a real network and does not include OBS's own output delay.
+- CPU, percent of the whole 16-thread machine at 10 Mbps: host app 0.1 to 0.3, Chrome 3.3 to 5.1, OBS 0.1 to 0.3 plus its browser page 1.3 to 2.8.
+- Sound: the test tone reached the OBS page (screen audio level up to 0.84).
+- Candidates: the speaker connected host to host on the PC's Wi-Fi address with no `.local` names; the OBS page offered only `.local` names and connected as a local host with a peer-reflexive remote.
+- Still not measured: the delay over a real network (run B2), OBS's own output delay, the camera at 1280 x 720 (this camera gave 640 x 480), a speaker laptop's CPU.
+- Why: these numbers are the Phase 1 acceptance lines for one machine [agent].
 - Rejected: none.
 
 ## Open questions
