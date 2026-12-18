@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"crypto/ecdsa"
@@ -164,7 +164,7 @@ func generateCert(extraIPs []net.IP) (tls.Certificate, *x509.Certificate, error)
 	ips := append([]net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback}, extraIPs...)
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "LanternCast spike"},
+		Subject:               pkix.Name{CommonName: "LanternCast"},
 		NotBefore:             now.Add(-5 * time.Minute),
 		NotAfter:              now.Add(24 * time.Hour),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ func TestCertSANsAndValidity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.Subject.CommonName != "LanternCast spike" {
+		if c.Subject.CommonName != "LanternCast" {
 			t.Errorf("subject = %q", c.Subject.CommonName)
 		}
 		if len(c.DNSNames) != 1 || c.DNSNames[0] != "localhost" {
