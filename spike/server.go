@@ -65,6 +65,47 @@ func parseLANIP(value string, assigned []net.IP) (net.IP, error) {
 	return nil, fmt.Errorf("invalid -lan-ip %q: not assigned to a network interface of this machine", value)
 }
 
+// addrPlan is the checked result of the address flags.
+type addrPlan struct {
+	speaker string   // listen address of the speaker page
+	scene   string   // listen address of the OBS page, always loopback
+	lan     net.IP   // -lan-ip, or nil
+	media   net.IP   // -media-ip, or nil
+	certIPs []net.IP // addresses added to the certificate besides loopback
+}
+
+// planAddrs checks the address flags together. -addr and -obs-addr must be loopback; -lan-ip and
+// -media-ip must be private IPv4 addresses of this machine. With -lan-ip the speaker page listens
+// only on that address (port from -addr), never on loopback or 0.0.0.0.
+func planAddrs(addr, obsAddr, lanIP, mediaIP string, assigned []net.IP) (addrPlan, error) {
+	var p addrPlan
+	if err := checkLoopback(addr); err != nil {
+		return p, err
+	}
+	if err := checkLoopback(obsAddr); err != nil {
+		return p, fmt.Errorf("-obs-addr: %w", err)
+	}
+	p.speaker, p.scene = addr, obsAddr
+	if lanIP != "" {
+		lan, err := parseLANIP(lanIP, assigned)
+		if err != nil {
+			return p, err
+		}
+		if p.speaker, err = listenAddr(lan, addr); err != nil {
+			return p, err
+		}
+		p.lan, p.certIPs = lan, []net.IP{lan}
+	}
+	if mediaIP != "" {
+		media, err := parseMediaIP(mediaIP, assigned)
+		if err != nil {
+			return p, err
+		}
+		p.media = media
+	}
+	return p, nil
+}
+
 // parseMediaIP validates the -media-ip value with the same rules as -lan-ip.
 func parseMediaIP(value string, assigned []net.IP) (net.IP, error) {
 	ip, err := parseLANIP(value, assigned)

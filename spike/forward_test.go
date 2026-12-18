@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/ice/v4"
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
@@ -500,8 +501,8 @@ func TestPages(t *testing.T) {
 			t.Errorf("send page lacks %q", s)
 		}
 	}
-	if strings.Contains(send, "/report") || strings.Count(send, "fetch(") != 1 {
-		t.Error("send page posts somewhere other than /signal")
+	if n := strings.Count(send, "fetch("); n != strings.Count(send, `fetch("/signal"`)+strings.Count(send, `fetch("/report"`) || n == 0 {
+		t.Error("send page posts somewhere other than /signal and /report")
 	}
 	if strings.Contains(send, "new Audio") || strings.Contains(send, "<audio") || strings.Contains(send, "<video") {
 		t.Error("send page plays media")
@@ -663,5 +664,148 @@ func TestMotionAndMeasurementPages(t *testing.T) {
 		if !strings.Contains(scene, s) {
 			t.Errorf("scene page lacks %q", s)
 		}
+	}
+}
+
+func TestAutoModePage(t *testing.T) {
+	var out bytes.Buffer
+	client, base, store := startTestServer(t, &out)
+	code, send := get(t, client, base+"/s/send?auto=1&screen=1")
+	if code != 200 {
+		t.Fatalf("/s/send?auto=1 = %d", code)
+	}
+	for _, s := range []string{`params.get("auto") === "1"`, `params.get("screen") === "1"`, "autoRun(", "setInterval(postSummary, 5000)",
+		`fetch("/report"`, "frameRate: { ideal: 30 }", "width: { ideal: 1280 }", "1500000", "10000000", `displaySurface: "monitor"`,
+		`autoScreen = "error " + e.name`, "availableOutKbps", "rttMs", "localMdns", "bytesSent", "connection:"} {
+		if !strings.Contains(send, s) {
+			t.Errorf("auto mode lacks %q", s)
+		}
+	}
+	// The screen attempt is inside its own try block after the camera and microphone are connected.
+	i, j, k := strings.Index(send, "await negotiate();\n  if (statsTimer)"), strings.Index(send, "if (!withScreen) { return; }"), strings.Index(send, "getDisplayMedia({\n      video: { displaySurface")
+	if i < 0 || j < i || k < j {
+		t.Errorf("screen attempt not after the camera connection (%d %d %d)", i, j, k)
+	}
+	for _, bad := range []string{"http://", "https://", "stun:", "turn:", "<audio", "new Audio"} {
+		if strings.Contains(send, bad) {
+			t.Errorf("send page contains %q", bad)
+		}
+	}
+
+	// A summary like the page sends is accepted and printed on one line.
+	body := `{"mode":"auto","time":"2026-12-18T10:00:00Z","connection":"connected","screen":"error NotAllowedError","tracks":[{"track":"camera","bytesSent":12345,"kbps":1450,"width":1280,"height":720,"fps":30}],"pair":{"local":"host","remote":"prflx","localMdns":false,"remoteMdns":false,"protocol":"udp"},"rttMs":2,"availableOutKbps":5000}`
+	resp, err := client.Post(base+"/report", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("/report = %d", resp.StatusCode)
+	}
+	if n := len(store.all()); n != 1 {
+		t.Fatalf("stored %d", n)
+	}
+	got := out.String()
+	for _, s := range []string{`"mode":"auto"`, `"screen":"error NotAllowedError"`, `"kbps":1450`, `"remote":"prflx"`, `"rttMs":2`} {
+		if !strings.Contains(got, s) {
+			t.Errorf("printed summary lacks %s: %q", s, got)
+		}
+	}
+}
+
+func TestPlanAddrs(t *testing.T) {
+	assigned := []net.IP{net.ParseIP("192.168.1.10"), net.ParseIP("10.0.0.5"), net.ParseIP("127.0.0.1")}
+	p, err := planAddrs("127.0.0.1:8443", "127.0.0.1:8090", "192.168.1.10", "192.168.1.10", assigned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.speaker != "192.168.1.10:8443" || p.scene != "127.0.0.1:8090" || !p.lan.Equal(net.ParseIP("192.168.1.10")) || !p.media.Equal(net.ParseIP("192.168.1.10")) {
+		t.Errorf("plan = %+v", p)
+	}
+	if len(p.certIPs) != 1 || !p.certIPs[0].Equal(net.ParseIP("192.168.1.10")) {
+		t.Errorf("cert IPs = %v", p.certIPs)
+	}
+	p, err = planAddrs("127.0.0.1:8443", "127.0.0.1:8090", "", "", nil)
+	if err != nil || p.speaker != "127.0.0.1:8443" || p.lan != nil || p.media != nil {
+		t.Errorf("default plan = %+v, %v", p, err)
+	}
+	for _, c := range [][4]string{
+		{"0.0.0.0:8443", "127.0.0.1:8090", "", ""},
+		{"127.0.0.1:8443", "0.0.0.0:8090", "", ""},
+		{"127.0.0.1:8443", "192.168.1.10:8090", "", ""},
+		{"127.0.0.1:8443", "127.0.0.1:8090", "0.0.0.0", ""},
+		{"127.0.0.1:8443", "127.0.0.1:8090", "192.168.1.10", "0.0.0.0"},
+		{"127.0.0.1:8443", "127.0.0.1:8090", "192.168.1.11", "192.168.1.10"},
+		{"127.0.0.1:8443", "127.0.0.1:8090", "192.168.1.10", "127.0.0.1"},
+		{"127.0.0.1:8443", "127.0.0.1:8090", "8.8.8.8", ""},
+	} {
+		if _, err := planAddrs(c[0], c[1], c[2], c[3], assigned); err == nil {
+			t.Errorf("%v accepted", c)
+		}
+	}
+}
+
+func TestICESettingsCombinations(t *testing.T) {
+	media := net.ParseIP("192.168.1.10")
+	other := net.ParseIP("192.168.1.20")
+	loop := net.ParseIP("127.0.0.1")
+	for _, mdns := range []bool{false, true} {
+		wantMode := ice.MulticastDNSModeDisabled
+		if mdns {
+			wantMode = ice.MulticastDNSModeQueryOnly
+		}
+		// -lan-ip with -media-ip: the media address only, no loopback.
+		c := iceSettings(hubOptions{loopbackOnly: true, mediaIP: media, mediaOnly: true, mdns: mdns})
+		if c.includeLoopback || c.ipFilter == nil || !c.ipFilter(media) || c.ipFilter(loop) || c.ipFilter(other) || c.interfaceFilter != nil {
+			t.Errorf("lan+media (mdns %v): %+v", mdns, c)
+		}
+		// -media-ip alone: the media address and loopback.
+		c = iceSettings(hubOptions{loopbackOnly: true, mediaIP: media, mdns: mdns})
+		if !c.includeLoopback || !c.ipFilter(media) || !c.ipFilter(loop) || c.ipFilter(other) {
+			t.Errorf("media (mdns %v): %+v", mdns, c)
+		}
+		// Default: loopback only.
+		c = iceSettings(hubOptions{loopbackOnly: true, mdns: mdns})
+		if !c.includeLoopback || !c.ipFilter(loop) || c.ipFilter(media) || c.interfaceFilter == nil {
+			t.Errorf("default (mdns %v): %+v", mdns, c)
+		}
+		for _, o := range []hubOptions{{loopbackOnly: true, mediaIP: media, mediaOnly: true, mdns: mdns}, {loopbackOnly: true, mediaIP: media, mdns: mdns}, {loopbackOnly: true, mdns: mdns}} {
+			c := iceSettings(o)
+			if c.mdnsMode != wantMode || c.portMin != 50000 || c.portMax != 50100 {
+				t.Errorf("%+v: mode %v ports %d-%d", o, c.mdnsMode, c.portMin, c.portMax)
+			}
+		}
+	}
+}
+
+func TestDescribeOpen(t *testing.T) {
+	sp := &net.TCPAddr{IP: net.ParseIP("192.168.1.10"), Port: 8443}
+	sc := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8090}
+	got := describeOpen(sp, sc, hubOptions{mediaIP: net.ParseIP("192.168.1.10"), mediaOnly: true, mdns: true})
+	for _, s := range []string{"TCP 192.168.1.10:8443 (speaker page, HTTPS)", "TCP 127.0.0.1:8090 (OBS page, HTTP)", "UDP 192.168.1.10 ports 50000-50100", "UDP 224.0.0.251:5353"} {
+		if !strings.Contains(got, s) {
+			t.Errorf("%q lacks %q", got, s)
+		}
+	}
+	if strings.Contains(got, "0.0.0.0") || strings.Contains(got, "and 127.0.0.1") {
+		t.Errorf("%q", got)
+	}
+	got = describeOpen(sc, sc, hubOptions{loopbackOnly: true})
+	if !strings.Contains(got, "UDP 127.0.0.1 ports 50000-50100") || !strings.Contains(got, "multicast DNS off") {
+		t.Errorf("%q", got)
+	}
+	got = describeOpen(sc, sc, hubOptions{mediaIP: net.ParseIP("192.168.1.10")})
+	if !strings.Contains(got, "UDP 192.168.1.10 and 127.0.0.1 ports") {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestOwnCandidates(t *testing.T) {
+	sdp := "a=candidate:1 1 udp 2130706431 192.168.1.10 50001 typ host\r\na=candidate:2 1 udp 2130706431 127.0.0.1 50002 typ host\r\n"
+	if got := ownCandidates(sdp); got != "udp 192.168.1.10:50001 host, udp 127.0.0.1:50002 host" {
+		t.Errorf("got %q", got)
+	}
+	if ownCandidates("") != "none" {
+		t.Error("empty")
 	}
 }

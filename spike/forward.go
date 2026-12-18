@@ -43,6 +43,9 @@ type hubOptions struct {
 	// mediaIP, when set, is the one non-loopback address the ICE UDP sockets may use besides
 	// loopback (run B1 with a browser on the same PC, whose candidates are never on loopback).
 	mediaIP net.IP
+	// mediaOnly drops loopback from the media, so the ICE UDP sockets use only mediaIP (the speaker
+	// page is on the LAN address, -lan-ip; the OBS page on the same host reaches mediaIP too).
+	mediaOnly bool
 	// pliInterval is the time between keyframe requests while no keyframe has arrived.
 	pliInterval time.Duration
 	logf        func(format string, args ...any)
@@ -129,26 +132,74 @@ func newAPI(opts hubOptions) (*webrtc.API, error) {
 	if err := webrtc.RegisterDefaultInterceptors(m, ir); err != nil {
 		return nil, err
 	}
+	cfg := iceSettings(opts)
 	se := webrtc.SettingEngine{}
-	if err := se.SetEphemeralUDPPortRange(50000, 50100); err != nil {
+	if err := se.SetEphemeralUDPPortRange(cfg.portMin, cfg.portMax); err != nil {
 		return nil, err
 	}
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
-	se.SetIncludeLoopbackCandidate(true)
+	se.SetIncludeLoopbackCandidate(cfg.includeLoopback)
+	if cfg.interfaceFilter != nil {
+		se.SetInterfaceFilter(cfg.interfaceFilter)
+	}
+	if cfg.ipFilter != nil {
+		se.SetIPFilter(cfg.ipFilter)
+	}
+	se.SetICEMulticastDNSMode(cfg.mdnsMode)
+	return webrtc.NewAPI(webrtc.WithMediaEngine(m), webrtc.WithInterceptorRegistry(ir), webrtc.WithSettingEngine(se)), nil
+}
+
+// iceConfig is what newAPI puts into pion's SettingEngine, as plain values that a test can check.
+type iceConfig struct {
+	portMin, portMax uint16
+	includeLoopback  bool
+	interfaceFilter  func(string) bool
+	ipFilter         func(net.IP) bool
+	mdnsMode         ice.MulticastDNSMode
+}
+
+const (
+	mediaPortMin = 50000
+	mediaPortMax = 50100
+)
+
+func iceSettings(opts hubOptions) iceConfig {
+	cfg := iceConfig{portMin: mediaPortMin, portMax: mediaPortMax, includeLoopback: true, mdnsMode: ice.MulticastDNSModeDisabled}
 	switch {
+	case opts.mediaIP != nil && opts.mediaOnly:
+		media := opts.mediaIP
+		cfg.includeLoopback = false
+		cfg.ipFilter = func(ip net.IP) bool { return ip.Equal(media) }
 	case opts.mediaIP != nil:
-		se.SetIPFilter(mediaIPFilter(opts.mediaIP))
+		cfg.ipFilter = mediaIPFilter(opts.mediaIP)
 	case opts.loopbackOnly:
 		loop := loopbackInterfaceNames()
-		se.SetInterfaceFilter(func(name string) bool { return loop[name] })
-		se.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
+		cfg.interfaceFilter = func(name string) bool { return loop[name] }
+		cfg.ipFilter = func(ip net.IP) bool { return ip.IsLoopback() }
 	}
 	if opts.mdns {
-		se.SetICEMulticastDNSMode(ice.MulticastDNSModeQueryOnly)
-	} else {
-		se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+		cfg.mdnsMode = ice.MulticastDNSModeQueryOnly
 	}
-	return webrtc.NewAPI(webrtc.WithMediaEngine(m), webrtc.WithInterceptorRegistry(ir), webrtc.WithSettingEngine(se)), nil
+	return cfg
+}
+
+// describeOpen is the startup line that says which addresses and ports the program opens.
+func describeOpen(speaker, scene net.Addr, opts hubOptions) string {
+	media := "127.0.0.1"
+	switch {
+	case opts.mediaIP != nil && opts.mediaOnly:
+		media = opts.mediaIP.String()
+	case opts.mediaIP != nil:
+		media = opts.mediaIP.String() + " and 127.0.0.1"
+	}
+	line := fmt.Sprintf("open: TCP %s (speaker page, HTTPS), TCP %s (OBS page, HTTP); UDP %s ports %d-%d (media, one socket per address and connection)",
+		speaker, scene, media, mediaPortMin, mediaPortMax)
+	if opts.mdns {
+		line += "; UDP 224.0.0.251:5353 (multicast DNS, query only)"
+	} else {
+		line += "; multicast DNS off"
+	}
+	return line
 }
 
 // mediaIPFilter keeps loopback addresses and the one media address.
@@ -262,6 +313,7 @@ func (h *hub) AcceptSpeaker(offer webrtc.SessionDescription, labels map[string]s
 		pc.Close()
 		return nil, errors.New("ICE gathering timed out")
 	}
+	h.opts.logf("speaker answer, own candidates: %s", ownCandidates(pc.LocalDescription().SDP))
 	h.mu.Lock()
 	old := h.spk
 	h.spk = sp
@@ -369,6 +421,7 @@ func (h *hub) AcceptViewer(offer webrtc.SessionDescription) (*webrtc.SessionDesc
 		pc.Close()
 		return nil, errors.New("ICE gathering timed out")
 	}
+	h.opts.logf("viewer answer, own candidates: %s", ownCandidates(pc.LocalDescription().SDP))
 	h.mu.Lock()
 	h.viewers[pc] = struct{}{}
 	sp := h.spk
@@ -530,6 +583,20 @@ func summarizeCandidates(sdp string) string {
 		parts = append(parts, fmt.Sprintf("%s/%s/%s", m[1], kind, m[4]))
 	}
 	return strings.Join(parts, " ")
+}
+
+// ownCandidates lists this program's own candidates in an answer it made, with addresses, so a
+// run can check which UDP addresses and ports were opened.
+func ownCandidates(sdp string) string {
+	ms := candRE.FindAllStringSubmatch(sdp, -1)
+	if len(ms) == 0 {
+		return "none"
+	}
+	var parts []string
+	for _, m := range ms {
+		parts = append(parts, fmt.Sprintf("%s %s %s", m[1], net.JoinHostPort(m[2], m[3]), m[4]))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // selectedPair describes the succeeded candidate pair of pc from its stats.

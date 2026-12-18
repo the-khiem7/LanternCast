@@ -90,17 +90,9 @@ async function limitSender(sender, video, maxBitrate) {
   try { await sender.setParameters(p); } catch (e) { $("stats").textContent = "setParameters: " + e.name; }
 }
 
-async function startSharing() {
-  var wantAudio = $("c-screen-audio").checked;
-  var stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
-    audio: wantAudio
-  });
-  screenStream = stream;
-  var v = stream.getVideoTracks()[0];
-  if ("contentHint" in v) { v.contentHint = "detail"; }
-  v.addEventListener("ended", stopSharing);
-
+// newConnection makes the peer connection with its four send-only transceivers; the mid of each is
+// its index in LABELS.
+function newConnection() {
   pc = new RTCPeerConnection({ iceServers: [] });
   pc.onconnectionstatechange = function () { setState(pc ? pc.connectionState : "closed"); };
   var kinds = ["video", "audio", "audio", "video"];
@@ -108,12 +100,10 @@ async function startSharing() {
     var t = pc.addTransceiver(k, { direction: "sendonly" });
     senders[LABELS[i]] = t.sender;
   });
-  await senders["screen"].replaceTrack(v);
-  var a = stream.getAudioTracks()[0];
-  if (a) { await senders["screen-audio"].replaceTrack(a); }
-  else if (wantAudio) { $("stats").textContent = "The browser gave no screen audio for this choice."; }
-  await attachInputs();
+}
 
+// negotiate sends the complete offer to /signal, applies the answer and sets the bitrate caps.
+async function negotiate() {
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(function (resolve) {
     if (pc.iceGatheringState === "complete") { resolve(); return; }
@@ -132,6 +122,26 @@ async function startSharing() {
   await pc.setRemoteDescription({ type: "answer", sdp: ans.sdp });
   await limitSender(senders["screen"], true, 10000000);
   await limitSender(senders["camera"], true, 1500000);
+}
+
+async function startSharing() {
+  var wantAudio = $("c-screen-audio").checked;
+  var stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+    audio: wantAudio
+  });
+  screenStream = stream;
+  var v = stream.getVideoTracks()[0];
+  if ("contentHint" in v) { v.contentHint = "detail"; }
+  v.addEventListener("ended", stopSharing);
+
+  newConnection();
+  await senders["screen"].replaceTrack(v);
+  var a = stream.getAudioTracks()[0];
+  if (a) { await senders["screen-audio"].replaceTrack(a); }
+  else if (wantAudio) { $("stats").textContent = "The browser gave no screen audio for this choice."; }
+  await attachInputs();
+  await negotiate();
   $("b-share").disabled = true;
   $("b-stop").disabled = false;
   if (statsTimer) { clearInterval(statsTimer); }
@@ -178,7 +188,7 @@ async function switchCam(on) {
   camVideo.srcObject = null;
   if (on) {
     var id = $("sel-cam").value;
-    camStream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : { width: { ideal: 1280 }, height: { ideal: 720 } } });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     await listDevices();
     var track = camStream.getVideoTracks()[0];
     if (!id && NOT_COLOUR.test(track.label)) {
@@ -186,7 +196,7 @@ async function switchCam(on) {
       var colour = devices.filter(function (d) { return d.kind === "videoinput" && d.label && !NOT_COLOUR.test(d.label); })[0];
       if (colour) {
         stopStream(camStream);
-        camStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: colour.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: colour.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
         $("sel-cam").value = colour.deviceId;
       }
     }
@@ -262,6 +272,88 @@ $("s-mic").addEventListener("change", function () {
 $("s-cam").addEventListener("change", function () {
   switchCam($("s-cam").checked).catch(function (e) { $("s-cam").checked = false; $("stats").textContent = e.name + ": " + e.message; });
 });
+// Auto mode, for an unattended test browser: /s/send?auto=1 turns on the camera and the
+// microphone, connects, and posts a sender summary to /report every 5 seconds. With &screen=1 it
+// then also tries to share the screen; a failure there does not stop the camera and microphone.
+var params = new URLSearchParams(location.search);
+var autoScreen = "not requested";
+var autoReportTimer = null;
+
+async function senderSummary() {
+  var out = { mode: "auto", time: new Date().toISOString(), connection: pc ? pc.connectionState : "none", screen: autoScreen, tracks: [] };
+  if (!pc) { return out; }
+  var report = await pc.getStats();
+  var pairId = null;
+  report.forEach(function (s) { if (s.type === "transport" && s.selectedCandidatePairId) { pairId = s.selectedCandidatePairId; } });
+  report.forEach(function (s) {
+    if (s.type !== "outbound-rtp") { return; }
+    var name = LABELS[parseInt(s.mid, 10)] || String(s.mid);
+    var prev = lastAutoBytes[s.id];
+    var kbps = prev ? Math.round((s.bytesSent - prev.bytes) * 8 / ((s.timestamp - prev.ts) / 1000) / 1000) : 0;
+    lastAutoBytes[s.id] = { bytes: s.bytesSent, ts: s.timestamp };
+    var t = { track: name, bytesSent: s.bytesSent, kbps: kbps };
+    if (s.kind === "video") { t.width = s.frameWidth || 0; t.height = s.frameHeight || 0; t.fps = Math.round(s.framesPerSecond || 0); t.limitedBy = s.qualityLimitationReason || "none"; }
+    out.tracks.push(t);
+  });
+  var pair = pairId && report.get(pairId);
+  if (pair) {
+    var l = report.get(pair.localCandidateId), r = report.get(pair.remoteCandidateId);
+    out.pair = {
+      local: l ? l.candidateType : "?", localMdns: !!(l && l.address && /\.local$/i.test(l.address)),
+      remote: r ? r.candidateType : "?", remoteMdns: !!(r && r.address && /\.local$/i.test(r.address)),
+      protocol: l ? l.protocol : "?"
+    };
+    out.rttMs = Math.round((pair.currentRoundTripTime || 0) * 1000);
+    out.availableOutKbps = Math.round((pair.availableOutgoingBitrate || 0) / 1000);
+  }
+  return out;
+}
+var lastAutoBytes = {};
+
+function postSummary() {
+  senderSummary().then(function (s) {
+    return fetch("/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+  }).catch(function () {});
+}
+
+async function autoRun(withScreen) {
+  setState("auto: starting");
+  $("s-mic").checked = true;
+  $("s-cam").checked = true;
+  await switchMic(true);
+  await switchCam(true);
+  newConnection();
+  await senders["mic"].replaceTrack(micStream.getAudioTracks()[0]);
+  await senders["camera"].replaceTrack(camStream.getVideoTracks()[0]);
+  await negotiate();
+  if (statsTimer) { clearInterval(statsTimer); }
+  statsTimer = setInterval(showStats, 1000);
+  autoReportTimer = setInterval(postSummary, 5000);
+  if (!withScreen) { return; }
+  try {
+    var stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: "monitor", width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+      audio: false
+    });
+    screenStream = stream;
+    var v = stream.getVideoTracks()[0];
+    if ("contentHint" in v) { v.contentHint = "detail"; }
+    await senders["screen"].replaceTrack(v);
+    var s = v.getSettings();
+    autoScreen = "ok " + (s.width || 0) + "x" + (s.height || 0);
+  } catch (e) {
+    autoScreen = "error " + e.name;
+  }
+}
+
+if (params.get("auto") === "1") {
+  autoRun(params.get("screen") === "1").catch(function (e) {
+    setState("auto error");
+    $("stats").textContent = e.name + ": " + e.message;
+    fetch("/report", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "auto", time: new Date().toISOString(), error: e.name + ": " + e.message }) }).catch(function () {});
+  });
+}
 </script>
 </body>
 </html>
