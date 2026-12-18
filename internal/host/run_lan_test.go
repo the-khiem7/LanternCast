@@ -165,7 +165,7 @@ func TestTimingLogLinesInOrder(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go sp.send(stop, func() bool { return true })
-	waitFor(t, "all five timing lines", 5*time.Second, func() bool { return strings.Contains(buf.String(), evFirstRTPForwarded) })
+	waitFor(t, "every timing line", 5*time.Second, func() bool { return strings.Count(buf.String(), evFirstRTPForwarded) >= 2 })
 
 	var names []string
 	var prev time.Time
@@ -187,8 +187,15 @@ func TestTimingLogLinesInOrder(t *testing.T) {
 			t.Errorf("a link or an address is in %q", l)
 		}
 	}
-	want := []string{evStart, evSpeakerPage, evSignalling, evFirstRTPReceived, evFirstRTPForwarded}
-	if strings.Join(names, ",") != strings.Join(want, ",") {
-		t.Errorf("events %v, want %v", names, want)
+	// The arrival steps come first and in order; then one received and one forwarded line per track
+	// (the test speaker sends the screen and the screen sound), each naming its track.
+	if len(names) < 3 || strings.Join(names[:3], ",") != strings.Join([]string{evStart, evSpeakerPage, evSignalling}, ",") {
+		t.Errorf("events %v do not start with app-start, speaker-page-request, signalling-start", names)
+	}
+	out := buf.String()
+	for _, want := range []string{evFirstRTPReceived + " screen\n", evFirstRTPForwarded + " screen\n", evFirstRTPReceived + " screen-audio\n", evFirstRTPForwarded + " screen-audio\n"} {
+		if strings.Count(out, want) != 1 {
+			t.Errorf("want exactly one %q in the timing log:\n%s", strings.TrimSpace(want), out)
+		}
 	}
 }
