@@ -41,3 +41,44 @@ test("flow tracker: bytes growing means flowing, silence for 4 s means stopped",
   f.update(3000, 7000);
   assert.ok(f.flowing(7100), "switched on again");
 });
+
+test("presence tracker: the first answer is only a baseline", () => {
+  const p = S.presenceTracker();
+  assert.ok(!p.update({ live: true, epoch: 1 }));
+  assert.ok(!p.update({ live: true, epoch: 1 }), "same speaker, no reconnect");
+});
+
+test("presence tracker: a speaker who leaves and joins again, 6 times, reconnects each time", () => {
+  const p = S.presenceTracker();
+  assert.ok(!p.update({ live: false, epoch: 0 }));
+  for (let n = 1; n <= 6; n++) {
+    assert.ok(p.update({ live: true, epoch: n }), "join " + n);
+    assert.ok(!p.update({ live: true, epoch: n }), "still the same speaker " + n);
+    assert.ok(!p.update({ live: false, epoch: n }), "leave " + n);
+  }
+});
+
+test("presence tracker: a leave and join between two polls is seen through the epoch", () => {
+  const p = S.presenceTracker();
+  p.update({ live: true, epoch: 1 });
+  assert.ok(p.update({ live: true, epoch: 2 }));
+});
+
+test("camera bytes come from the receiver report without a mid", () => {
+  const report = [
+    { type: "inbound-rtp", kind: "video", bytesReceived: 5000, ssrc: 7 }, // no mid field at all, as in CEF 103
+    { type: "codec" }, { type: "inbound-rtp", kind: "audio", bytesReceived: 99 }
+  ];
+  assert.strictEqual(S.receiverBytes(report), 5000);
+  assert.strictEqual(S.receiverBytes([{ type: "codec" }]), -1);
+  assert.strictEqual(S.flowValue(5000, 10), 5000);
+  assert.strictEqual(S.flowValue(-1, 10), 10, "frames stand in when the report has no bytes");
+  assert.strictEqual(S.flowValue(-1, 0), 0);
+});
+
+test("moving screen check: near 60 fps passes, 33 fps fails, too few samples wait", () => {
+  assert.ok(!S.fpsCheck([60, 60]).ready);
+  assert.ok(S.fpsCheck([58, 59, 60, 60, 59, 60]).ok);
+  const slow = S.fpsCheck([33, 32, 33, 34, 33, 32]);
+  assert.ok(slow.ready && !slow.ok);
+});

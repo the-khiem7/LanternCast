@@ -35,6 +35,12 @@ var latencies = [];
 var latencyBad = 0;
 var lastSummary = {};
 var cameraBrightness = null;
+// The receiver of each video track the page holds, taken from ontrack. The camera is recognised by the
+// stream it arrives in, never by its mid, which OBS 30.1.2 (CEF 103) leaves out of the stats.
+var receivers = { screen: null, camera: null };
+var roleBySsrc = {};
+var fpsSamples = [];
+var presence = LCScene.presenceTracker();
 
 function el(id) { return document.getElementById(id); }
 
@@ -64,19 +70,28 @@ window.LanternScene = {
 function pollPresence() {
   fetch("/presence", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (p) {
     speakerLive = !!p.live;
-    refreshBoxes();
+    // A speaker that left and joined again gets a fresh connection to the host (see presenceTracker).
+    if (presence.update(p)) { connect(); } else { refreshBoxes(); }
   }).catch(function () { /* the host app is closing; the scene stays as it is */ });
 }
 
-// Bytes received on the camera, once a second, to tell a switched-off camera from a live one.
+// Bytes received on the camera, once a second, to tell a switched-off camera from a live one. They
+// come from the camera's own receiver (the track the page holds), not from a mid. If the receiver
+// reports nothing, the frames the camera element has decoded count instead.
 function pollCameraFlow() {
-  if (!pc) { return; }
-  pc.getStats().then(function (report) {
-    report.forEach(function (s) {
-      if (s.type === "inbound-rtp" && s.kind === "video" && String(s.mid) === "3") { cameraFlow.update(s.bytesReceived, Date.now()); }
-    });
+  var rx = receivers.camera;
+  var v = el("camera");
+  var frames = function () { return v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : 0; };
+  if (!rx) { return; }
+  rx.getStats().then(function (report) {
+    var entries = [];
+    report.forEach(function (s) { entries.push(s); });
+    cameraFlow.update(LCScene.flowValue(LCScene.receiverBytes(entries), frames()), Date.now());
     refreshBoxes();
-  }).catch(function () {});
+  }).catch(function () {
+    cameraFlow.update(LCScene.flowValue(-1, frames()), Date.now());
+    refreshBoxes();
+  });
 }
 
 function attachVideo(id, stream, track) {
@@ -170,6 +185,10 @@ function teardown() {
   if (pc) { pc.onconnectionstatechange = null; pc.ontrack = null; pc.close(); pc = null; }
   audioEls.forEach(function (a) { a.srcObject = null; a.remove(); });
   audioEls = [];
+  receivers = { screen: null, camera: null };
+  roleBySsrc = {};
+  fpsSamples = [];
+  cameraFlow = LCScene.flowTracker(Date.now());
   ["screen", "camera"].forEach(function (id) { el(id).srcObject = null; el(id).classList.add("hidden"); });
 }
 
@@ -190,8 +209,8 @@ async function connect() {
   conn.ontrack = function (e) {
     var stream = e.streams[0];
     var label = stream ? stream.id : "";
-    if (label === "screen") { attachVideo("screen", stream, e.track); }
-    else if (label === "camera") { attachVideo("camera", stream, e.track); }
+    if (label === "screen") { receivers.screen = e.receiver; attachVideo("screen", stream, e.track); }
+    else if (label === "camera") { receivers.camera = e.receiver; attachVideo("camera", stream, e.track); }
     else if (e.track.kind === "audio" && !preview) { attachAudio(stream); }
   };
   conn.onconnectionstatechange = function () {
@@ -214,9 +233,11 @@ async function connect() {
     var ans = await res.json();
     await conn.setRemoteDescription({ type: "answer", sdp: ans.sdp });
   } catch (e) {
+    if (conn !== pc) { return; } // a newer connection took over while this one was being set up
     scheduleRetry();
     return;
   }
+  if (conn !== pc) { return; }
   if (showStats || measureLatency || preview) { startStats(conn); }
 }
 
@@ -228,26 +249,37 @@ function startStats(conn) {
     var lines = [];
     var summary = { tracks: [] };
     var report = await conn.getStats();
+    // Which inbound stream is the screen and which the camera: asked of each receiver, never read from mid.
+    for (var role in receivers) {
+      if (!receivers[role]) { continue; }
+      var rr = await receivers[role].getStats();
+      rr.forEach(function (x) { if (x.type === "inbound-rtp" && x.kind === "video") { roleBySsrc[x.ssrc] = role; } });
+    }
+    if (conn !== pc) { return; }
     report.forEach(function (s) {
       if (s.type === "inbound-rtp") {
         var prev = last[s.id];
         var kbps = prev ? Math.round((s.bytesReceived - prev.bytes) * 8 / ((s.timestamp - prev.ts) / 1000) / 1000) : 0;
         last[s.id] = { bytes: s.bytesReceived, ts: s.timestamp };
-        var t = { kind: s.kind, mid: s.mid, kbps: kbps, lost: s.packetsLost || 0 };
+        var t = { kind: s.kind, role: roleBySsrc[s.ssrc] || null, kbps: kbps, lost: s.packetsLost || 0 };
         if (s.kind === "video") {
           t.width = s.frameWidth || 0; t.height = s.frameHeight || 0; t.fps = Math.round(s.framesPerSecond || 0);
-          lines.push("video " + t.width + "x" + t.height + " " + t.fps + " fps " + kbps + " kbps lost " + t.lost);
+          lines.push("video " + (t.role || "?") + " " + t.width + "x" + t.height + " " + t.fps + " fps " + kbps + " kbps lost " + t.lost);
         } else {
           t.level = s.audioLevel !== undefined ? Number(s.audioLevel.toFixed(3)) : null;
           lines.push("audio lost " + t.lost + " level " + (t.level !== null ? t.level : "n/a"));
         }
         summary.tracks.push(t);
+        if (t.role === "screen") { fpsSamples.push(t.fps); if (fpsSamples.length > 30) { fpsSamples.shift(); } }
       }
       if (s.type === "candidate-pair" && s.nominated && s.state === "succeeded") {
         summary.rttMs = Math.round((s.currentRoundTripTime || 0) * 1000);
         lines.push("pair rtt " + summary.rttMs + " ms");
       }
     });
+    // Only for a MOVING screen (share /s/motion): near 60 fps is expected there, a still screen is not judged.
+    summary.screenFps = LCScene.fpsCheck(fpsSamples);
+    lines.push("moving-screen check (>= " + LCScene.MOVING_SCREEN_MIN_FPS + " fps, only for a moving screen): " + (summary.screenFps.ready ? (summary.screenFps.ok ? "pass" : "FAIL") + " median " + summary.screenFps.median : "waiting"));
     cameraBrightness = brightness(el("camera"));
     summary.cameraBrightness = cameraBrightness;
     summary.cameraShown = !el("camera").classList.contains("hidden");
@@ -260,7 +292,7 @@ function startStats(conn) {
     lastSummary = summary;
     box.textContent = lines.join("\n");
     if (preview && window.parent !== window) {
-      var screenTrack = summary.tracks.filter(function (t) { return t.kind === "video" && String(t.mid) === "0"; })[0];
+      var screenTrack = summary.tracks.filter(function (t) { return t.kind === "video" && t.role === "screen"; })[0];
       window.parent.postMessage({ type: "lc-stats", width: screenTrack ? screenTrack.width : 0, height: screenTrack ? screenTrack.height : 0, fps: screenTrack ? screenTrack.fps : 0, bps: screenTrack ? screenTrack.kbps * 1000 : 0 }, "*");
     }
   }, 1000);
