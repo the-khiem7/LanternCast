@@ -302,7 +302,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     var labels = {};
     pc.getTransceivers().forEach(function (t, i) { labels[t.mid] = L.LABELS[i]; });
     var res = await fetch("/signal", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "offer", sdp: pc.localDescription.sdp, labels: labels }) });
+      body: JSON.stringify({ type: "offer", sdp: pc.localDescription.sdp, labels: labels, link: location.pathname.split("/").pop() }) });
     if (!res.ok) { throw new Error("signal " + res.status); }
     var ans = await res.json();
     await pc.setRemoteDescription({ type: "answer", sdp: ans.sdp });

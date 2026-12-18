@@ -254,6 +254,9 @@ type signalRequest struct {
 	Type   string            `json:"type"`
 	SDP    string            `json:"sdp"`
 	Labels map[string]string `json:"labels"`
+	// Link is the id of the speaker link the page was opened with; /signal checks it when the
+	// app runs with a link store.
+	Link string `json:"link,omitempty"`
 }
 
 const maxSignalBody = 256 << 10
@@ -288,18 +291,32 @@ func writeAnswer(w http.ResponseWriter, a *webrtc.SessionDescription, err error)
 }
 
 // newMux serves the speaker side: the capture test page, the speaker page and the signaling.
-func newMux(store *reportStore, h *hub) http.Handler {
+func newMux(store *reportStore, h *hub) http.Handler { return newMuxLinks(store, h, nil) }
+
+// newMuxLinks is newMux with the speaker link checked against links: /s/<id> and /signal accept only
+// the current id. A nil links accepts every id (spike pages and tests).
+func newMuxLinks(store *reportStore, h *hub, links *linkStore) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /s/test", servePage("test.html"))
 	mux.HandleFunc("GET /s/send", servePage("send.html"))
 	mux.HandleFunc("GET /s/motion", servePage("motion.html"))
 	// The speaker link is /s/<id>. The literal /s/test, /s/send and /s/motion above win over this
 	// pattern. Which ids are accepted is decided in step 4 (New link); until then any valid id works.
-	mux.HandleFunc("GET /s/{id}", serveSpeaker)
+	mux.HandleFunc("GET /s/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if !links.Valid(r.PathValue("id")) {
+			http.NotFound(w, r)
+			return
+		}
+		serveSpeaker(w, r)
+	})
 	mux.HandleFunc("GET /assets/speaker-logic.js", serveSpeakerLogic)
 	mux.HandleFunc("POST /signal", func(w http.ResponseWriter, r *http.Request) {
 		req, ok := readOffer(w, r)
 		if !ok {
+			return
+		}
+		if links != nil && !links.Valid(req.Link) {
+			http.Error(w, "this link is no longer valid", http.StatusForbidden)
 			return
 		}
 		answer, err := h.AcceptSpeaker(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: req.SDP}, req.Labels)
@@ -373,14 +390,14 @@ func serveScene(ln net.Listener, h *hub, statsOut io.Writer) error {
 
 // serve runs the HTTPS server on ln until it fails or is closed.
 func serve(ln net.Listener, cert tls.Certificate, store *reportStore, h *hub) error {
-	return serveCerts(ln, func() (*tls.Certificate, error) { return &cert, nil }, store, h)
+	return serveCerts(ln, func() (*tls.Certificate, error) { return &cert, nil }, store, h, nil)
 }
 
 // serveCerts is serve with a certificate chosen per connection, so a regenerated certificate
 // reaches the next new connection without restarting the listener.
-func serveCerts(ln net.Listener, getCert func() (*tls.Certificate, error), store *reportStore, h *hub) error {
+func serveCerts(ln net.Listener, getCert func() (*tls.Certificate, error), store *reportStore, h *hub, links *linkStore) error {
 	srv := &http.Server{
-		Handler: newMux(store, h),
+		Handler: newMuxLinks(store, h, links),
 		TLSConfig: &tls.Config{
 			GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return getCert() },
 			MinVersion:     tls.VersionTLS12,

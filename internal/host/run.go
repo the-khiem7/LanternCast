@@ -50,6 +50,10 @@ type Server struct {
 	OBSAddr     net.Addr
 
 	hub    *hub
+	links  *linkStore
+	stMu   sync.Mutex
+	live   bool
+	ver    uint64
 	certs  *certStore
 	netMu  sync.Mutex
 	netNow NetworkInfo
@@ -132,8 +136,15 @@ func Start(cfg Config) (*Server, error) {
 		ln.Close()
 		return nil, err
 	}
+	links, err := newLinkStore()
+	if err != nil {
+		ln.Close()
+		sceneLn.Close()
+		return nil, err
+	}
+	s := &Server{SpeakerAddr: ln.Addr(), OBSAddr: sceneLn.Addr(), certs: certs, netNow: info, links: links, lns: []net.Listener{ln, sceneLn}, done: make(chan struct{})}
 	var logMu sync.Mutex
-	h, err := newHub(hubOptions{mdns: cfg.MDNS, loopbackOnly: true, mediaIP: mediaIP, mediaOnly: lan != nil && mediaIP != nil, logf: func(format string, args ...any) {
+	h, err := newHub(hubOptions{onStream: s.setLive, mdns: cfg.MDNS, loopbackOnly: true, mediaIP: mediaIP, mediaOnly: lan != nil && mediaIP != nil, logf: func(format string, args ...any) {
 		logMu.Lock()
 		defer logMu.Unlock()
 		fmt.Fprintf(logOut, "%s "+format+"\n", append([]any{time.Now().Format("15:04:05.000")}, args...)...)
@@ -143,7 +154,7 @@ func Start(cfg Config) (*Server, error) {
 		sceneLn.Close()
 		return nil, err
 	}
-	s := &Server{SpeakerAddr: ln.Addr(), OBSAddr: sceneLn.Addr(), hub: h, certs: certs, netNow: info, lns: []net.Listener{ln, sceneLn}, done: make(chan struct{})}
+	s.hub = h
 	if lan != nil && mediaIP == nil {
 		h.opts.logf("warning: LANIP without MediaIP keeps the media on loopback, so a speaker on another machine cannot connect")
 	}
@@ -159,6 +170,7 @@ func Start(cfg Config) (*Server, error) {
 			s.netMu.Lock()
 			s.netNow = n
 			s.netMu.Unlock()
+			s.bump()
 			if regenerated {
 				h.opts.logf("network changed: active %v, certificate regenerated for %d address(es)", n.Active, len(n.Addrs))
 			}
@@ -169,7 +181,7 @@ func Start(cfg Config) (*Server, error) {
 	}()
 	go func() { defer s.wg.Done(); logForwarding(h, 5*time.Second, s.done) }()
 	go func() { defer s.wg.Done(); s.fail(serveScene(sceneLn, h, logOut)) }()
-	go func() { defer s.wg.Done(); s.fail(serveCerts(ln, certs.get, newReportStore(logOut), h)) }()
+	go func() { defer s.wg.Done(); s.fail(serveCerts(ln, certs.get, newReportStore(logOut), h, links)) }()
 	return s, nil
 }
 

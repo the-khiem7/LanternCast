@@ -1,6 +1,6 @@
 *.exe
 bin/
-dist/
+/dist/
 tmp/
 .kiro/reference/
 .frontdoor/

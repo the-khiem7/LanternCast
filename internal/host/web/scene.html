@@ -20,6 +20,10 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: #
 var params = new URLSearchParams(location.search);
 var showStats = params.get("stats") === "1";
 var measureLatency = params.get("latency") === "1";
+// preview=1 is the host window's stage: the same scene, but muted (no audio element, so the host PC
+// does not play the speaker twice) and with the size, frame rate and bitrate of the screen sent to
+// the parent window once a second.
+var preview = params.get("preview") === "1";
 var pc = null;
 var retryTimer = null;
 var statsTimer = null;
@@ -152,7 +156,7 @@ async function connect() {
     var label = stream ? stream.id : "";
     if (label === "screen") { attachVideo("screen", stream, e.track); }
     else if (label === "camera") { attachVideo("camera", stream, e.track); }
-    else if (e.track.kind === "audio") { attachAudio(stream); }
+    else if (e.track.kind === "audio" && !preview) { attachAudio(stream); }
   };
   conn.onconnectionstatechange = function () {
     if (conn !== pc) { return; }
@@ -177,7 +181,7 @@ async function connect() {
     scheduleRetry();
     return;
   }
-  if (showStats || measureLatency) { startStats(conn); }
+  if (showStats || measureLatency || preview) { startStats(conn); }
 }
 
 function startStats(conn) {
@@ -219,7 +223,12 @@ function startStats(conn) {
     }
     lastSummary = summary;
     box.textContent = lines.join("\n");
+    if (preview && window.parent !== window) {
+      var screenTrack = summary.tracks.filter(function (t) { return t.kind === "video" && String(t.mid) === "0"; })[0];
+      window.parent.postMessage({ type: "lc-stats", width: screenTrack ? screenTrack.width : 0, height: screenTrack ? screenTrack.height : 0, fps: screenTrack ? screenTrack.fps : 0, bps: screenTrack ? screenTrack.kbps * 1000 : 0 }, "*");
+    }
   }, 1000);
+  if (preview) { return; }
   postTimer = setInterval(function () {
     fetch("/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lastSummary) }).catch(function () {});
   }, 5000);

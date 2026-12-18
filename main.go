@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"embed"
+	"io/fs"
 	"log"
 	"os"
 	"time"
@@ -25,11 +26,16 @@ func main() {
 		log.Fatal(err)
 	}
 
+	static, err := fs.Sub(assets, "frontend/dist")
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	app := application.New(application.Options{
 		Name:        "LanternCast",
 		Description: "A LAN link for speakers and a source for OBS Studio",
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: host.WindowHandler(srv, static),
 		},
 		OnShutdown: func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -42,8 +48,8 @@ func main() {
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "LanternCast",
-		Width:  1100,
-		Height: 720,
+		Width:  1180,
+		Height: 760,
 		URL:    "/",
 	})
 

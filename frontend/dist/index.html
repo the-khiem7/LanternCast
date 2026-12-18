@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanternCast</title>
+<style>
+:root{--ink:#1c1f26;--mute:#6b7280;--line:#e9e5dd;--bg:#fbfaf8;--lan:#d9822b;--ok:#2f8f5b;--rec:#e5484d}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 40px;flex:none}
+.logo{font-size:22px;font-weight:600}.logo b{color:var(--lan);font-weight:600}
+.status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px #2f8f5b22;display:inline-block}
+.dot.off{background:#cfc9bd;box-shadow:none}
+.mono{font-family:Consolas,"Cascadia Mono",monospace}
+.k{color:var(--mute);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:11px;padding:10px 18px;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn.p{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none !important}
+
+/* setup view */
+#setup{width:100%;max-width:640px;margin:20px auto 0;padding:0 16px 32px}
+h1{margin:0 0 18px;font-size:32px;font-weight:600;letter-spacing:-.6px}
+.lb{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 18px 40px -24px #3a2c1a55;padding:22px 24px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.lk{font-size:21px;font-weight:600;letter-spacing:-.4px;margin-bottom:14px;overflow-wrap:anywhere}
+.qr{width:112px;height:112px;flex:none;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.qr svg{display:block;width:100%;height:100%}
+.steps{margin-top:22px}
+.row{display:flex;gap:14px;align-items:flex-start;padding:18px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row b{display:block}
+.ad{font-size:17px;font-weight:600;margin:4px 0 8px;overflow-wrap:anywhere}
+.tick{width:22px;height:22px;border-radius:50%;background:var(--ok);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.tick.w{background:#fff;border:2px solid #cfc9bd;color:transparent}
+.tick.n{background:var(--lan)}
+
+/* live view */
+#live{width:100%;max-width:1040px;margin:6px auto 0;padding:0 16px 24px;display:flex;flex-direction:column;align-items:center}
+.stage{width:100%;max-width:960px;aspect-ratio:16/9;border-radius:22px;background:linear-gradient(160deg,#ece7dc,#e2dccf);box-shadow:0 1px 0 #fff inset,0 24px 60px -24px #3a2c1a40,0 0 0 1px var(--line);position:relative;overflow:hidden}
+#scene{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;background:#000;pointer-events:none}
+.badge{position:absolute;left:18px;top:16px;background:#1c1f26d9;color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums;z-index:2}
+.rdot{width:7px;height:7px;border-radius:50%;background:var(--rec)}
+.dock{display:flex;gap:10px;align-items:center;background:#fff;border-radius:22px;padding:10px;margin-top:24px;box-shadow:0 12px 40px -12px #3a2c1a40,0 0 0 1px var(--line);position:relative}
+.t{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px 0 14px;border-radius:14px;border:1px solid var(--line);font-weight:600;font-size:14px;background:#fff;white-space:nowrap}
+.t svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pop{position:absolute;right:0;bottom:calc(100% + 12px);width:min(460px,92vw);background:#fff;border-radius:16px;box-shadow:0 20px 50px -14px #3a2c1a55,0 0 0 1px var(--line);padding:14px 16px;z-index:5}
+.pop .item{padding:10px 0}
+.pop .item + .item{border-top:1px solid var(--line)}
+.pop .lab{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.pop .val{font-size:15px;font-weight:600;overflow-wrap:anywhere;margin-bottom:8px}
+.meta{margin-top:16px;text-align:center;color:var(--mute);font-size:13px}
+.say{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>Lan</b>ternCast</div>
+  <div class="status"><span class="dot" id="dot"></span><span id="netline">Looking for the network</span></div>
+</header>
+
+<main id="setup">
+  <h1>Send this link to your speaker</h1>
+  <div class="lb">
+    <div>
+      <div class="lk mono" id="link">...</div>
+      <button class="btn p" id="copy-link" type="button">Copy link</button>
+      <button class="btn" id="new-link" type="button">New link</button>
+    </div>
+    <div class="qr" id="qr" aria-hidden="false"></div>
+  </div>
+  <div class="steps">
+    <div class="row"><span class="tick" aria-hidden="true">&#10003;</span><div><b>Link is ready</b><span class="k">Tell the speaker to choose Advanced, then Proceed, on the browser warning.</span></div></div>
+    <div class="row"><span class="tick n" aria-hidden="true">2</span><div><b>Add the OBS source once</b><div class="ad mono" id="obs-address">...</div><button class="btn" id="copy-obs" type="button">Copy address</button> <span class="k">&nbsp;Browser Source, 1920 x 1080. Tick &ldquo;Control audio via OBS&rdquo;.</span></div></div>
+    <div class="row"><span class="tick w" aria-hidden="true">&nbsp;</span><div><b>Waiting for a speaker</b><span class="k">This window switches to the live view when the first speaker connects.</span></div></div>
+  </div>
+</main>
+
+<main id="live" hidden>
+  <div class="stage" id="stage">
+    <iframe id="scene" title="What OBS shows" tabindex="-1"></iframe>
+    <span class="badge" id="badge" hidden><span class="rdot"></span><span id="badge-text"></span></span>
+  </div>
+  <div class="dock">
+    <button class="t" id="open-pop" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link and OBS address</button>
+    <div class="pop" id="pop" role="dialog" aria-label="Link and OBS address" hidden>
+      <div class="item"><div class="lab">Speaker link</div><div class="val mono" id="pop-link"></div><button class="btn p" id="pop-copy-link" type="button">Copy link</button></div>
+      <div class="item"><div class="lab">OBS address</div><div class="val mono" id="pop-obs"></div><button class="btn" id="pop-copy-obs" type="button">Copy address</button></div>
+    </div>
+  </div>
+  <div class="meta">The scene is what OBS shows.</div>
+</main>
+<div class="say" id="say" role="status" aria-live="polite"></div>
+
+<script src="qr.js"></script>
+<script src="host-logic.js"></script>
+<script>
+"use strict";
+(function () {
+  var H = window.LCHost;
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null, lastVersion = -1, sawLive = false, view = "setup";
+  var lastStatsAt = 0, sceneLoaded = false;
+
+  function say(text) { $("say").textContent = ""; setTimeout(function () { $("say").textContent = text; }, 30); }
+
+  function render() {
+    if (!state) { return; }
+    $("netline").textContent = state.networkLine;
+    $("dot").classList.toggle("off", !state.hasNetwork);
+    $("link").textContent = state.link;
+    $("obs-address").textContent = state.obsAddress;
+    $("pop-link").textContent = state.link;
+    $("pop-obs").textContent = state.obsAddress;
+    if ($("qr").dataset.text !== state.link) {
+      $("qr").innerHTML = window.LCQR.toSVG(state.link);
+      $("qr").dataset.text = state.link;
+    }
+    var v = H.viewFor(sawLive, state);
+    if (v === "live" && !sawLive) { sawLive = true; }
+    if (v !== view) {
+      view = v;
+      $("setup").hidden = view !== "setup";
+      $("live").hidden = view !== "live";
+      if (view === "live" && !sceneLoaded) { sceneLoaded = true; $("scene").src = state.obsPreview; fitScene(); }
+    }
+  }
+
+  function fitScene() {
+    var w = $("stage").clientWidth;
+    $("scene").style.transform = "scale(" + H.sceneScale(w) + ")";
+  }
+  window.addEventListener("resize", fitScene);
+
+  async function poll() {
+    try {
+      var r = await fetch("/api/state", { cache: "no-store" });
+      var s = await r.json();
+      if (s.version !== lastVersion || !state) { lastVersion = s.version; state = s; render(); }
+    } catch (e) { /* the app is closing */ }
+  }
+
+  // The scene frame reports the screen's real size, rate and bitrate once a second.
+  window.addEventListener("message", function (e) {
+    if (e.source !== $("scene").contentWindow || !e.data || e.data.type !== "lc-stats") { return; }
+    var text = H.badgeText(e.data);
+    if (text) { lastStatsAt = Date.now(); $("badge-text").textContent = text; }
+  });
+  setInterval(function () {
+    $("badge").hidden = !(view === "live" && H.statsFresh(lastStatsAt, Date.now()));
+  }, 500);
+
+  async function copy(text, button) {
+    var ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; }
+    catch (e) {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      ta.remove();
+    }
+    var old = button.dataset.label || button.textContent;
+    button.dataset.label = old;
+    button.textContent = ok ? "Copied" : "Copy failed";
+    say(ok ? "Copied" : "Copy failed");
+    setTimeout(function () { button.textContent = old; }, 1500);
+  }
+  $("copy-link").addEventListener("click", function () { copy(state.link, this); });
+  $("copy-obs").addEventListener("click", function () { copy(state.obsAddress, this); });
+  $("pop-copy-link").addEventListener("click", function () { copy(state.link, this); });
+  $("pop-copy-obs").addEventListener("click", function () { copy(state.obsAddress, this); });
+
+  $("new-link").addEventListener("click", async function () {
+    var r = await fetch("/api/new-link", { method: "POST" });
+    state = await r.json(); lastVersion = state.version; render();
+    say("New link made. The old link no longer works.");
+  });
+
+  function setPop(open) {
+    $("pop").hidden = !open;
+    $("open-pop").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { $("pop-copy-link").focus(); } else { $("open-pop").focus(); }
+  }
+  $("open-pop").addEventListener("click", function () { setPop($("pop").hidden); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("pop").hidden) { setPop(false); } });
+  document.addEventListener("click", function (e) { if (!$("pop").hidden && !e.target.closest(".dock")) { $("pop").hidden = true; $("open-pop").setAttribute("aria-expanded", "false"); } });
+
+  poll();
+  setInterval(poll, 250);
+})();
+</script>
+</body>
+</html>

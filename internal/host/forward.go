@@ -49,17 +49,21 @@ type hubOptions struct {
 	// pliInterval is the time between keyframe requests while no keyframe has arrived.
 	pliInterval time.Duration
 	logf        func(format string, args ...any)
+	// onStream is called with true when the connected speaker's first packet has been forwarded and
+	// with false when no speaker is streaming any more. It runs on its own goroutine.
+	onStream func(active bool)
 }
 
 // speaker is the one connected speaker.
 type speaker struct {
 	pc *webrtc.PeerConnection
 
-	mu       sync.Mutex
-	remotes  map[string]*webrtc.TrackRemote // label -> remote track
-	awaiting map[string]bool                // video label -> a keyframe is still awaited
-	bytes    map[string]uint64
-	packets  map[string]uint64
+	mu        sync.Mutex
+	remotes   map[string]*webrtc.TrackRemote // label -> remote track
+	awaiting  map[string]bool                // video label -> a keyframe is still awaited
+	streaming bool                           // a packet has been forwarded (guarded by hub.mu)
+	bytes     map[string]uint64
+	packets   map[string]uint64
 }
 
 // hub holds the local tracks that every viewer receives and the current speaker.
@@ -67,12 +71,25 @@ type hub struct {
 	opts  hubOptions
 	slots map[string]*webrtc.TrackLocalStaticRTP
 
-	mu        sync.Mutex
-	spk       *speaker
-	viewers   map[*webrtc.PeerConnection]struct{}
-	pliBusy   bool
-	pliSent   int
-	viewerSeq int
+	mu         sync.Mutex
+	spk        *speaker
+	viewers    map[*webrtc.PeerConnection]struct{}
+	pliBusy    bool
+	pliSent    int
+	viewerSeq  int
+	lastActive bool
+}
+
+// notifyStream reports a change of "a speaker is streaming" to opts.onStream. Call it without h.mu.
+func (h *hub) notifyStream() {
+	h.mu.Lock()
+	active := h.spk != nil && h.spk.streaming
+	changed := active != h.lastActive
+	h.lastActive = active
+	h.mu.Unlock()
+	if changed && h.opts.onStream != nil {
+		go h.opts.onStream(active)
+	}
 }
 
 func newHub(opts hubOptions) (*hub, error) {
@@ -318,6 +335,7 @@ func (h *hub) AcceptSpeaker(offer webrtc.SessionDescription, labels map[string]s
 	old := h.spk
 	h.spk = sp
 	h.mu.Unlock()
+	h.notifyStream()
 	if old != nil {
 		old.pc.Close()
 	}
@@ -330,6 +348,7 @@ func (h *hub) dropSpeaker(sp *speaker) {
 		h.spk = nil
 	}
 	h.mu.Unlock()
+	h.notifyStream()
 	sp.pc.Close()
 }
 
@@ -343,6 +362,15 @@ func (h *hub) forward(sp *speaker, label string, remote *webrtc.TrackRemote) {
 		pkt, _, err := remote.ReadRTP()
 		if err != nil {
 			return
+		}
+		first := false
+		h.mu.Lock()
+		if !sp.streaming {
+			sp.streaming, first = true, true
+		}
+		h.mu.Unlock()
+		if first {
+			h.notifyStream()
 		}
 		sp.mu.Lock()
 		sp.bytes[label] += uint64(len(pkt.Payload))
